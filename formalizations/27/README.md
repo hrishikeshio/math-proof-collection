@@ -6,9 +6,19 @@ $$\lim_{n\to\infty}(A_n/n!)^{1/n}=\frac{1}{\log 4}.$$
 
 The theorem is named **SeparatedRises.Direct.bevan_cheon_kitaev_conjecture_13**. It has no hypotheses. The proof checks the cardinalities of the actual permutations, the equality with the probability for independent uniform draws, and the one-dimensional integral recurrence for their valid continuations. It proves $A_n/n!\ge(\log 4)^{-n}$ for every $n$, and for each $0<r<\log 4$ gives $A_n/n!\le C_r r^{-n}$ for every $n$. The authors previously proved a lower bound in their Proposition 12. [Journal article, §3.2](https://doi.org/10.1016/j.ejc.2024.104117) · [Authors’ preprint](https://arxiv.org/abs/2311.08023)
 
-**Conjecture 14 remains unformalized.** It asks for the stretched-exponential term and polynomial prefactor. The research manuscript gives an explicit equivalent and a proof. The standalone Lean result above proves the exponential rate. [Research manuscript](../../vincular-pair-ascents/exact-asymptotics.md)
+## Checked results toward Conjecture 14
 
-Two independent checks are also included. **SeparatedRises.lean** formalizes the authors’ §3.1 rank production for every length. **LogarithmicRate.lean** proves the same exponential constant for the manuscript’s shorter logarithmic recurrence. The direct proof of Conjecture 13 uses the integral comparison and does not require identifying this shorter recurrence with the permutation counts. That coefficient identity remains unformalized.
+**BevanCheonKitaevGeneratingFunction.lean** identifies the actual permutation series $G(z)=\sum_{n\ge0}(A_n/n!)z^n$ throughout $0\le z<R=\log 4$. With $E=e^z$, Lean proves
+
+$$
+G(z)=\exp\left(\frac z2+\frac12\int_1^E\frac{E}{v^2-Ev+E}\,dv\right),
+\qquad
+G(z)\sim 2e^{-3}\exp\left(\frac{\pi}{\sqrt{R-z}}\right)\quad (z\uparrow R).
+$$
+
+The theorems are **SeparatedRises.Exact.hasSum_actual** and **SeparatedRises.Analytic.generating_singularity**. The proof evaluates the real integral and verifies the first-order differential equation for $\log G$. Conjecture 14 concerns the asymptotic of each individual coefficient. Its complex coefficient-extraction argument is given in the research manuscript and remains outside these Lean theorems. [Research manuscript](../../vincular-pair-ascents/exact-asymptotics.md)
+
+Two independent checks are also included. **SeparatedRises.lean** formalizes the authors’ §3.1 rank production for every length. **LogarithmicRate.lean** proves the same exponential constant for the manuscript’s shorter logarithmic recurrence. The direct proof of Conjecture 13 uses the integral comparison and does not require identifying this shorter recurrence with the permutation counts. The new generating-function file establishes the differential equation for the actual series. The separate logarithmic recurrence file and its coefficient definitions have not been formally identified with that differential equation.
 
 ## Reproduce the checks
 
@@ -16,6 +26,7 @@ Copy each file to the root of a Lean 4.33.1 project with the matching Mathlib. T
 
 ```sh
 lake env lean BevanCheonKitaevGrowth.lean
+lake env lean BevanCheonKitaevGeneratingFunction.lean
 lake env lean SeparatedRises.lean
 lake env lean LogarithmicRate.lean
 ```
