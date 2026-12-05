@@ -1,0 +1,9 @@
+# Dyadic sums and permutations avoiding 1–23–4
+
+**Hrishikesh Huilgolkar**, with AI assistance. Lean verifies the dyadic sum for every size, including the one-card case. It also verifies Martin Rubey’s proposed interpretation of each individual term in the sum. The source question was asked by MathOverflow user231922. David Callan had already counted the avoidance class by a different recurrence. [Original question](https://mathoverflow.net/questions/445425/) · [Rubey’s refinement](https://mathoverflow.net/a/446981) · [Callan’s enumeration](https://arxiv.org/abs/1008.2375)
+
+An occurrence of 1–23–4 is a sequence of four entries that increase from left to right, with the middle two next to each other. Among the permutations avoiding that pattern, mark an entry if it starts an increasing run and has a larger entry somewhere to its right. For example, in the permutation **3, 1, 2**, the only marked entry is **1**. The classes formed by these sets of marks account for all avoiding permutations.
+
+In [PoweredCatalanDyadic.lean](PoweredCatalanDyadic.lean), `tally_eq_binary` identifies the number of permutations with a prescribed set of marks with the value of the binary recurrence at the corresponding integer. The proof gives two ways to insert the largest mark, recovers the input from each output and counts the possible insertions. The final theorem `original_binary_permutation_count` sums over the marked sets. Its only hypotheses are the defining equations for the sequence. Every permutation count in this theorem comes from the pattern on actual permutations.
+
+The source was checked with Lean v4.33.1 and the project’s pinned Mathlib. Running `lake env lean PoweredCatalanDyadic.lean` in that environment prints the axiom dependencies of the main theorems. The kernel reports `propext`, `Classical.choice` and `Quot.sound`. [Written deletion and insertion argument](../../powered-catalan-binary/run-minima.md)

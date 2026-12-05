@@ -4,9 +4,11 @@ import Mathlib
 # Dyadic sums for the powered Catalan production rule
 
 Hrishikesh Huilgolkar. Source question: https://mathoverflow.net/q/445425 .
-The formal theorem identifies the original binary recurrence with the weighted-walk
-production rule for every length. Its interpretation as avoidance of the vincular pattern
-1-23-4 uses Callan's published bijection (https://arxiv.org/abs/1008.2375).
+The dyadic sum of the specified binary sequence counts actual permutations
+avoiding 1-23-4 at every size. A deletion and insertion argument proves
+Martin Rubey's refinement by the exact set of marked run minima. David
+Callan's previously published enumeration also gives a triangular array
+whose row sums have the same values (https://arxiv.org/abs/1008.2375).
 -/
 
 namespace PoweredCatalanDyadic
@@ -1372,6 +1374,563 @@ theorem ordinary_highPrefix_disjoint {n : ℕ} (π : Equiv.Perm (Fin (n+1)))
     rw [prepend_at_succ,insertCard_at] at h
     exact ((threshold_above_gap v x).mpr hx).not_gt h
 
+theorem insertion_or_initial_largest {n : ℕ} (π : Equiv.Perm (Fin (n+1))) (v : Fin (n+2))
+    (high : ∀ j, v < v.succAbove (π j) → ¬ Marked π j) :
+    (∀ j : Fin (n+1), j.val=0 → v.succAbove (π j)<v) ∨ π 0=Fin.last n := by
+  rcases lt_or_gt_of_ne (Fin.succAbove_ne v (π 0)) with low | big
+  · left
+    intro j hj
+    have he : j=0 := Fin.ext hj
+    rwa [he]
+  · exact Or.inr (unmarked_first_is_largest π (high 0 big))
+
+/-- Every output whose first card is below the maximum belongs to one of
+the two insertion families. The decoding uses only the position of v and,
+when that position is first, the value of the next card. -/
+theorem classify_marked_output {n : ℕ} (ρ : Equiv.Perm (Fin (n+2))) (v : Fin (n+2))
+    (hne : ρ 0≠Fin.last (n+1)) (high : ∀ j, v < ρ j → ¬ Marked ρ j) :
+    (∃ p π, insertCard p v π=ρ ∧ OrdinaryFront ρ p v) ∨
+    (∃ x τ, v.val≤x.val ∧ highPrefix v x τ=ρ) := by
+  rcases lt_trichotomy (ρ 0) v with low | head | big
+  · let p := ρ.symm v
+    obtain ⟨π,hπ,_⟩ := exists_unique_delete p ρ
+    have hv : ρ p=v := ρ.apply_symm_apply v
+    rw [hv] at hπ
+    exact Or.inl ⟨p,π,hπ,Or.inl low⟩
+  · obtain ⟨σ,hσ,_⟩ := exists_unique_delete 0 ρ
+    rw [head] at hσ
+    let x := σ 0
+    have next : ρ (0:Fin (n+1)).succ=v.succAbove x := by
+      rw [← hσ,prepend_at_succ]
+    rcases lt_or_gt_of_ne (Fin.succAbove_ne v x) with low | big
+    · left
+      refine ⟨0,σ,hσ,Or.inr ⟨rfl,?_⟩⟩
+      intro j hj
+      have he : j=(0:Fin (n+1)).succ := Fin.ext hj
+      rwa [he,next]
+    · obtain ⟨τ,hτ,_⟩ := exists_unique_delete 0 σ
+      right
+      refine ⟨x,τ,(threshold_above_gap v x).mp big,?_⟩
+      change insertCard 0 v (insertCard 0 (σ 0) τ)=ρ
+      rwa [hτ]
+  · exact (hne (unmarked_first_is_largest ρ (high _ big))).elim
+
+/-- The two ways to insert the greatest mark. An exceptional edit stores
+only the suffix of its input, which must begin with its greatest value. -/
+inductive Insertion (n : ℕ) where
+  | ordinary (π : Equiv.Perm (Fin (n+1))) (p : Fin (n+2))
+  | exceptional (τ : Equiv.Perm (Fin n)) (x : Fin (n+1))
+
+def Insertion.input {n : ℕ} : Insertion n → Equiv.Perm (Fin (n+1))
+  | .ordinary π _ => π
+  | .exceptional τ _ => frontMax τ
+
+def Insertion.output {n : ℕ} (v : Fin (n+2)) : Insertion n → Equiv.Perm (Fin (n+2))
+  | .ordinary π p => insertCard p v π
+  | .exceptional τ x => highPrefix v x τ
+
+def Insertion.permitted {n : ℕ} (v : Fin (n+2)) : Insertion n → Prop
+  | .ordinary π p =>
+    (∀ j : Fin (n+1), j.val=0 → v.succAbove (π j)<v) ∧
+      ∃ hn : (highSites π v).Nonempty, p∈gaps (highSites π v) hn
+  | .exceptional _ x => v.val≤x.val
+
+def InputBelow {n : ℕ} (S : Finset (Fin n)) (v : Fin (n+1)) : Prop :=
+  ∀ s∈S, s.val<v.val
+
+theorem source_high_unmarked {n : ℕ} (π : Equiv.Perm (Fin n)) (v : Fin (n+1))
+    (below : InputBelow (markedValues π) v) :
+    ∀ j, v < v.succAbove (π j) → ¬ Marked π j := by
+  intro j hj hm
+  have mem : π j ∈ markedValues π := (mem_markedValues π _).mpr (by simpa using hm)
+  exact (not_lt_of_ge ((threshold_above_gap v _).mp hj)) (below _ mem)
+
+theorem suffix_high_unmarked {n : ℕ} (τ : Equiv.Perm (Fin n)) (v : Fin (n+2))
+    (below : InputBelow (markedValues (frontMax τ)) v) :
+    ∀ j : Fin n, v.val≤(τ j).val → ¬ Marked τ j := by
+  intro j hj hm
+  have mem : (τ j).castSucc∈markedValues (frontMax τ) := by
+    rw [markedValues_frontMax]
+    exact Finset.mem_map.mpr ⟨τ j,(mem_markedValues τ _).mpr (by simpa using hm),rfl⟩
+  exact (not_lt_of_ge hj) (below _ mem)
+
+theorem resulting_high_unmarked {n : ℕ} (ρ : Equiv.Perm (Fin (n+1)))
+    (S : Finset (Fin n)) (v : Fin (n+1)) (below : InputBelow S v)
+    (hset : markedValues ρ=insert v (S.map v.succAboveEmb)) :
+    ∀ j, v < ρ j → ¬ Marked ρ j := by
+  intro j hj hm
+  have mem : ρ j∈markedValues ρ := (mem_markedValues ρ _).mpr (by simpa using hm)
+  rw [hset,Finset.mem_insert,Finset.mem_map] at mem
+  rcases mem with he | ⟨s,hs,he⟩
+  · exact hj.ne' he
+  · change v.succAbove s=ρ j at he
+    exact (not_lt_of_ge ((threshold_above_gap v s).mp (he ▸ hj))) (below s hs)
+
+theorem recover_input_marks {n : ℕ} (S T : Finset (Fin n)) (v : Fin (n+1))
+    (h : insert v (S.map v.succAboveEmb)=insert v (T.map v.succAboveEmb)) : S=T := by
+  ext s
+  have eqmem := Finset.ext_iff.mp h (v.succAbove s)
+  simpa [Finset.mem_map,Fin.succAbove_ne] using eqmem
+
+abbrev NonleadingClass {n : ℕ} (v : Fin (n+2)) (S : Finset (Fin (n+1))) :=
+  {ρ : Equiv.Perm (Fin (n+2)) // Avoids ρ ∧
+    markedValues ρ=insert v (S.map v.succAboveEmb) ∧ ρ 0≠Fin.last (n+1)}
+
+abbrev AdmissibleInsertion {n : ℕ} (v : Fin (n+2)) (S : Finset (Fin (n+1))) :=
+  {e : Insertion n // Avoids e.input ∧ markedValues e.input=S ∧ e.permitted v}
+
+theorem insertion_output_valid {n : ℕ} (v : Fin (n+2)) (S : Finset (Fin (n+1)))
+    (below : InputBelow S v) (hv : v.val<n+1) (e : AdmissibleInsertion v S) :
+    Avoids (e.val.output v) ∧ markedValues (e.val.output v)=insert v (S.map v.succAboveEmb)
+      ∧ (e.val.output v) 0≠Fin.last (n+1) := by
+  obtain ⟨e,ha,hm,allowed⟩ := e
+  cases e with
+  | ordinary π p =>
+    change Avoids π at ha
+    change markedValues π=S at hm
+    obtain ⟨low,hn,gap⟩ := allowed
+    have out := insertion_from_gap π ha v hn (source_high_unmarked π v (hm ▸ below)) low p gap
+    refine ⟨out.1,out.2.trans (by rw [hm]),?_⟩
+    change insertCard p v π 0 ≠ Fin.last (n+1)
+    rcases ordinary_front_of_insertion π p v low with h | ⟨rfl,_⟩
+    · intro he
+      rw [he] at h
+      exact (not_lt_of_ge (Fin.le_last _)) h
+    · rw [insertCard_at]
+      exact fun he => (Nat.ne_of_lt hv) (congrArg Fin.val he)
+  | exceptional τ x =>
+    change Avoids (frontMax τ) at ha
+    change markedValues (frontMax τ)=S at hm
+    have high := suffix_high_unmarked τ v (hm ▸ below)
+    have out := highPrefix_target τ v x allowed high
+    refine ⟨highPrefix_avoids τ ((frontMax_avoids τ).mp ha) v x allowed high,
+      out.trans (by rw [hm]),?_⟩
+    change insertCard 0 v (insertCard 0 x τ) 0 ≠ Fin.last (n+1)
+    rw [insertCard_at]
+    exact fun he => (Nat.ne_of_lt hv) (congrArg Fin.val he)
+
+noncomputable def nonleadingInsertionEquiv {n : ℕ} (v : Fin (n+2))
+    (S : Finset (Fin (n+1))) (below : InputBelow S v) (hv : v.val<n+1) :
+    AdmissibleInsertion v S ≃ NonleadingClass v S := by
+  let f (e : AdmissibleInsertion v S) : NonleadingClass v S :=
+    ⟨e.val.output v,insertion_output_valid v S below hv e⟩
+  apply Equiv.ofBijective f
+  constructor
+  · rintro ⟨a,_,_,ha⟩ ⟨b,_,_,hb⟩ he
+    have out : a.output v=b.output v := congrArg Subtype.val he
+    apply Subtype.ext
+    cases a with
+    | ordinary π p =>
+      cases b with
+      | ordinary σ q =>
+        obtain ⟨rfl,rfl⟩ := insertCard_decodes out
+        rfl
+      | exceptional τ x => exact (ordinary_highPrefix_disjoint π p v x τ ha.1 hb out).elim
+    | exceptional τ x =>
+      cases b with
+      | ordinary π p => exact (ordinary_highPrefix_disjoint π p v x τ hb.1 ha out.symm).elim
+      | exceptional σ y =>
+        obtain ⟨rfl,rfl⟩ := highPrefix_decodes out
+        rfl
+  · rintro ⟨ρ,ha,hs,hlead⟩
+    have high := resulting_high_unmarked ρ S v below hs
+    have mv : v∈markedValues ρ := hs ▸ Finset.mem_insert_self _ _
+    rcases classify_marked_output ρ v hlead high with ⟨p,π,hπ,hf⟩ | ⟨x,τ,hx,hτ⟩
+    · subst ρ
+      have hinv : (insertCard p v π).symm v=p := (insertCard p v π).injective (by simp)
+      have marked : Marked (insertCard p v π) p := by
+        simpa [hinv] using (mem_markedValues _ _).mp mv
+      obtain ⟨avoid,_,low,sites,marks⟩ := ordinary_inverse π p v ha marked hf high
+      have old := recover_input_marks _ _ v (marks.symm.trans hs)
+      exact ⟨⟨.ordinary π p,avoid,old,low,sites⟩,rfl⟩
+    · subst ρ
+      obtain ⟨avoid,unmarked⟩ := highPrefix_inverse τ v x hx ha high
+      have marks := highPrefix_target τ v x hx unmarked
+      have old := recover_input_marks _ _ v (marks.symm.trans hs)
+      exact ⟨⟨.exceptional τ x,(frontMax_avoids τ).mpr avoid,old,hx⟩,rfl⟩
+
+theorem highSites_nonempty {n : ℕ} (π : Equiv.Perm (Fin n)) (v : Fin (n+1))
+    (hv : v.val<n) : (highSites π v).Nonempty := by
+  apply Finset.card_pos.mp
+  rw [count_high_sites]
+  omega
+
+noncomputable def gapNumber {n : ℕ} (π : Equiv.Perm (Fin n)) (v : Fin (n+1))
+    (hv : v.val<n) :
+    ↥(gaps (highSites π v) (highSites_nonempty π v hv)) ≃ Fin (n-v.val) :=
+  Fintype.equivFinOfCardEq (by rw [Fintype.card_coe,gap_count,count_high_sites])
+
+noncomputable def highNumber {n : ℕ} (v : Fin (n+1)) :
+    ↥(highSites (Equiv.refl (Fin n)) v) ≃ Fin (n-v.val) :=
+  Fintype.equivFinOfCardEq (by rw [Fintype.card_coe,count_high_sites])
+
+noncomputable def Insertion.index {n : ℕ} (v : Fin (n+2)) (hv : v.val<n+1) :
+    (e : Insertion n) → e.permitted v → Fin (n+1-v.val)
+  | .ordinary π p, allowed =>
+      gapNumber π v hv ⟨p,allowed.2.choose_spec⟩
+  | .exceptional _ x, allowed =>
+      highNumber v ⟨x,(highSite_iff (Equiv.refl _) v x).mpr allowed⟩
+
+theorem first_low_excludes_max {n : ℕ} (π : Equiv.Perm (Fin (n+1))) (v : Fin (n+2))
+    (hv : v.val<n+1) (low : ∀ j : Fin (n+1), j.val=0 → v.succAbove (π j)<v) :
+    π 0≠Fin.last n := by
+  intro h
+  have hlow := low 0 rfl
+  rw [h] at hlow
+  exact ((threshold_above_gap v (Fin.last n)).mpr (show v.val≤n by omega)).not_gt hlow
+
+noncomputable def insertionIndexEquiv {n : ℕ} (v : Fin (n+2))
+    (S : Finset (Fin (n+1))) (below : InputBelow S v) (hv : v.val<n+1) :
+    AdmissibleInsertion v S ≃ (MarkClass S × Fin (n+1-v.val)) := by
+  let f (e : AdmissibleInsertion v S) : MarkClass S × Fin (n+1-v.val) :=
+    (⟨e.val.input,e.property.1,e.property.2.1⟩,e.val.index v hv e.property.2.2)
+  apply Equiv.ofBijective f
+  constructor
+  · rintro ⟨a,_,_,ha⟩ ⟨b,_,_,hb⟩ eq
+    have par : a.input=b.input := congrArg (fun t : MarkClass S × Fin (n+1-v.val) => t.1.val) eq
+    have site : a.index v hv ha=b.index v hv hb := congrArg Prod.snd eq
+    apply Subtype.ext
+    cases a with
+    | ordinary π p =>
+      cases b with
+      | ordinary σ q =>
+        change π=σ at par
+        subst σ
+        have pos := congrArg Subtype.val ((gapNumber π v hv).injective site)
+        change p=q at pos
+        subst q
+        rfl
+      | exceptional τ x =>
+        exact (first_low_excludes_max π v hv ha.1
+          (congrArg (fun σ : Equiv.Perm (Fin (n+1)) => σ 0) par)).elim
+    | exceptional τ x =>
+      cases b with
+      | ordinary π p =>
+        exact (first_low_excludes_max π v hv hb.1
+          (congrArg (fun σ : Equiv.Perm (Fin (n+1)) => σ 0) par.symm)).elim
+      | exceptional σ y =>
+        obtain rfl := frontMax_injective n par
+        have val := congrArg Subtype.val ((highNumber v).injective site)
+        change x=y at val
+        subst y
+        rfl
+  · rintro ⟨⟨π,ha,hs⟩,k⟩
+    have high := source_high_unmarked π v (hs ▸ below)
+    rcases insertion_or_initial_largest π v high with low | head
+    · let p := (gapNumber π v hv).symm k
+      refine ⟨⟨.ordinary π p.val,ha,hs,low,highSites_nonempty π v hv,p.property⟩,?_⟩
+      exact Prod.ext rfl ((gapNumber π v hv).apply_symm_apply k)
+    · obtain ⟨τ,hτ,_⟩ := exists_unique_frontMax π head
+      subst π
+      let x := (highNumber v).symm k
+      have hx := (highSite_iff (Equiv.refl _) v x.val).mp x.property
+      refine ⟨⟨.exceptional τ x.val,ha,hs,hx⟩,?_⟩
+      exact Prod.ext rfl ((highNumber v).apply_symm_apply k)
+
+theorem nonleading_count {n : ℕ} (v : Fin (n+2)) (S : Finset (Fin (n+1)))
+    (below : InputBelow S v) (hv : v.val<n+1) :
+    Nat.card (NonleadingClass v S)=(n+1-v.val)*Nat.card (MarkClass S) := by
+  have eq := (nonleadingInsertionEquiv v S below hv).symm.trans (insertionIndexEquiv v S below hv)
+  simpa [Nat.card_prod,Nat.mul_comm] using Nat.card_congr eq
+
+def restrictMarks (n : ℕ) (S : Finset ℕ) : Finset (Fin n) :=
+  Finset.univ.filter fun j => j.val∈S
+
+@[simp] theorem mem_restrictMarks {n : ℕ} (S : Finset ℕ) (x : Fin n) :
+    x∈restrictMarks n S ↔ x.val∈S := by simp [restrictMarks]
+
+noncomputable def tally (n : ℕ) (S : Finset ℕ) := Nat.card (MarkClass (restrictMarks n S))
+
+theorem restrictMarks_lift {n : ℕ} (S : Finset ℕ) (small : ∀ s∈S, s<n) :
+    (restrictMarks n S).map Fin.castSuccEmb = restrictMarks (n+1) S := by
+  ext x
+  cases x using Fin.lastCases with
+  | last =>
+    have h : n∉S := fun hn => (Nat.lt_irrefl n) (small n hn)
+    simp [Finset.mem_map,h]
+  | cast x => simp [Finset.mem_map]
+
+theorem restrictMarks_insert {n : ℕ} (S : Finset ℕ) (v : Fin (n+1)) (small : ∀ s∈S, s<v.val) :
+    insert v ((restrictMarks n S).map v.succAboveEmb)=restrictMarks (n+1) (insert v.val S) := by
+  ext x
+  by_cases he : x=v
+  · subst x
+    simp
+  · obtain ⟨u,rfl⟩ := Fin.exists_succAbove_eq he
+    have hne : (v.succAbove u).val≠v.val := fun h => he (Fin.ext h)
+    have hm : (v.succAbove u).val∈S ↔ u.val∈S := by
+      by_cases hu : u.castSucc<v
+      · rw [Fin.succAbove_of_castSucc_lt _ _ hu]
+        rfl
+      · have hb : v.val≤u.val := le_of_not_gt hu
+        have hu' : u.val∉S := fun h => (not_lt_of_ge hb) (small _ h)
+        have hh := (threshold_above_gap v u).mpr hb
+        have hv' : (v.succAbove u).val∉S := fun h => (not_lt_of_ge hh.le) (small _ h)
+        simp [hu',hv']
+    simp [Finset.mem_map,he,hne,hm]
+
+def markClassCondition {n : ℕ} (T : Finset (Fin n)) (P : Equiv.Perm (Fin n) → Prop) :
+    {ρ : MarkClass T // P ρ.val} ≃
+      {ρ : Equiv.Perm (Fin n) // Avoids ρ ∧ markedValues ρ=T ∧ P ρ} where
+  toFun ρ := ⟨ρ.val.val,ρ.val.property.1,ρ.val.property.2,ρ.property⟩
+  invFun ρ := ⟨⟨ρ.val,ρ.property.1,ρ.property.2.1⟩,ρ.property.2.2⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+theorem split_count_by_head {n : ℕ} (T : Finset (Fin (n+1))) :
+    Nat.card (MarkClass T)=
+      Nat.card {ρ : Equiv.Perm (Fin (n+1)) // Avoids ρ ∧ markedValues ρ=T ∧ ρ 0=Fin.last n} +
+      Nat.card {ρ : Equiv.Perm (Fin (n+1)) // Avoids ρ ∧ markedValues ρ=T ∧ ρ 0≠Fin.last n} := by
+  classical
+  let P (ρ : Equiv.Perm (Fin (n+1))) := ρ 0=Fin.last n
+  have eq := (Equiv.sumCompl (fun ρ : MarkClass T => P ρ.val)).symm.trans
+    (Equiv.sumCongr (markClassCondition T P) (markClassCondition T (fun ρ => ¬P ρ)))
+  simpa [Nat.card_sum,P] using Nat.card_congr eq
+
+/-- Growing the alphabet by one either prepends its maximum, or gives
+exactly H+1 insertions per permutation on the previous alphabet. -/
+theorem tally_insert_step (s H : ℕ) (S : Finset ℕ) (small : ∀ t∈S, t<s) :
+    tally (s+H+2) (insert s S)=tally (s+H+1) (insert s S)+(H+1)*tally (s+H+1) S := by
+  let v : Fin (s+H+2) := ⟨s,by omega⟩
+  let U := restrictMarks (s+H+1) S
+  let T := restrictMarks (s+H+1) (insert s S)
+  let V := restrictMarks (s+H+2) (insert s S)
+  have hv : v.val<s+H+1 := by dsimp [v]; omega
+  have ub : InputBelow U v := by
+    intro a ha
+    exact small _ ((mem_restrictMarks S a).mp ha)
+  have front : T.map Fin.castSuccEmb=V := by
+    apply restrictMarks_lift
+    intro a ha
+    rcases Finset.mem_insert.mp ha with rfl | ha
+    · omega
+    · have := small a ha
+      omega
+  have remove : insert v (U.map v.succAboveEmb)=V := restrictMarks_insert S v small
+  have left : Nat.card {ρ : Equiv.Perm (Fin (s+H+2)) // Avoids ρ ∧ markedValues ρ=V ∧
+      ρ 0=Fin.last (s+H+1)}=tally (s+H+1) (insert s S) := by
+    rw [← front]
+    exact leading_largest_count T
+  have right := nonleading_count v U ub hv
+  change Nat.card {ρ : Equiv.Perm (Fin (s+H+2)) // Avoids ρ ∧
+      markedValues ρ=insert v (U.map v.succAboveEmb) ∧ ρ 0≠Fin.last (s+H+1)}=_ at right
+  rw [remove] at right
+  have stretch : s+H+1-v.val=H+1 := by dsimp [v]; omega
+  change Nat.card (MarkClass V)=_
+  rw [split_count_by_head,left,right,stretch]
+  rfl
+
+theorem maximum_unmarked {n : ℕ} (π : Equiv.Perm (Fin (n+1))) :
+    Fin.last n ∉ markedValues π := by
+  intro hm
+  obtain ⟨_,l,_,hl⟩ := (mem_markedValues _ _).mp hm
+  rw [π.apply_symm_apply] at hl
+  exact (not_lt_of_ge (Fin.le_last _)) hl
+
+theorem tally_largest_zero (s : ℕ) (S : Finset ℕ) : tally (s+1) (insert s S)=0 := by
+  let T := restrictMarks (s+1) (insert s S)
+  have last : Fin.last s∈T := (mem_restrictMarks _ _).mpr (Finset.mem_insert_self _ _)
+  have : IsEmpty (MarkClass T) := ⟨fun ⟨π,_,hm⟩ => maximum_unmarked π (hm ▸ last)⟩
+  exact Nat.card_of_isEmpty
+
+theorem tally_empty (n : ℕ) : tally n ∅=1 := by
+  unfold tally
+  have h : restrictMarks n ∅=∅ := by ext j; simp
+  rw [h,empty_marked_count]
+
+theorem tally_insert_sum (s H : ℕ) (S : Finset ℕ) (small : ∀ t∈S, t<s) :
+    tally (s+H+2) (insert s S)=∑ i∈range (H+1), (i+1)*tally (s+i+1) S := by
+  induction H with
+  | zero => simpa [tally_largest_zero] using tally_insert_step s 0 S small
+  | succ H ih =>
+    rw [tally_insert_step s (H+1) S small,Finset.sum_range_succ]
+    rw [show s+(H+1)+1=s+H+2 by omega,ih]
+
+/-- The least significant bit records the second-largest card. The greatest
+card is always unmarked and has no corresponding bit. -/
+def markCode (n : ℕ) (S : Finset ℕ) := ∑ s∈S, 2^(n-2-s)
+
+theorem markCode_shift (s k : ℕ) (S : Finset ℕ) (small : ∀ t∈S, t<s) :
+    markCode (s+k+1) S=2^k*markCode (s+1) S := by
+  unfold markCode
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro t ht
+  have := small t ht
+  rw [← pow_add]
+  congr 1
+  omega
+
+theorem markCode_insert (s H : ℕ) (S : Finset ℕ) (small : ∀ t∈S, t<s) :
+    markCode (s+H+2) (insert s S)=2^H*(2*markCode (s+1) S+1) := by
+  have hs : s∉S := fun h => (Nat.lt_irrefl s) (small _ h)
+  conv_lhs => unfold markCode
+  rw [Finset.sum_insert hs]
+  change 2^(s+H+2-2-s)+markCode (s+H+2) S=_
+  rw [show s+H+2-2-s=H by omega,show s+H+2=s+(H+1)+1 by omega,
+    markCode_shift s (H+1) S small,pow_succ]
+  ring
+
+/-- Rubey's refinement for every size and every possible marked set. -/
+theorem tally_eq_binary (n : ℕ) (S : Finset ℕ) (valid : ∀ t∈S, t+1<n) :
+    tally n S=binary (markCode n S) := by
+  induction n using Nat.strong_induction_on generalizing S with
+  | h n ih =>
+    by_cases hs : S.Nonempty
+    · let s := S.max' hs
+      let U := S.erase s
+      have mem : s∈S := S.max'_mem hs
+      have small : ∀ t∈U, t<s := by
+        intro t ht
+        obtain ⟨hne,hmem⟩ := Finset.mem_erase.mp ht
+        exact lt_of_le_of_ne (S.le_max' t hmem) hne
+      have dec : insert s U=S := Finset.insert_erase mem
+      have bound := valid s mem
+      let H := n-(s+2)
+      have size : n=s+H+2 := by dsimp [H]; omega
+      calc
+        tally n S = ∑ i∈range (H+1), (i+1)*tally (s+i+1) U := by
+          conv_lhs => rw [size,←dec]
+          exact tally_insert_sum s H U small
+        _ = ∑ i∈range (H+1), (i+1)*binary (2^i*markCode (s+1) U) := by
+          apply Finset.sum_congr rfl
+          intro i hi
+          have ir := Finset.mem_range.mp hi
+          have shorter : s+i+1<n := by omega
+          rw [ih _ shorter U (by intro t ht; have := small t ht; omega),markCode_shift s i U small]
+        _ = binary (markCode n S) := by
+          conv_rhs => rw [size,←dec,markCode_insert s H U small]
+          exact (binary_recurrence H (markCode (s+1) U)).symm
+    · rw [Finset.not_nonempty_iff_eq_empty.mp hs]
+      simp [markCode,tally_empty]
+
+abbrev PossibleMarks (n : ℕ) := ↥((range n).powerset)
+
+def reflectedMarks (n : ℕ) (S : Finset ℕ) := S.image (fun t => n-1-t)
+
+theorem reflection_preserves {n : ℕ} (S : PossibleMarks n) :
+    reflectedMarks n S.val ⊆ range n := by
+  rintro a ha
+  obtain ⟨t,ht,rfl⟩ := Finset.mem_image.mp ha
+  have h := Finset.mem_range.mp (Finset.mem_powerset.mp S.property ht)
+  apply Finset.mem_range.mpr
+  omega
+
+theorem reflection_twice {n : ℕ} (S : PossibleMarks n) :
+    reflectedMarks n (reflectedMarks n S.val)=S.val := by
+  have inv (t) (ht : t∈S.val) : n-1-(n-1-t)=t := by
+    have h := Finset.mem_range.mp (Finset.mem_powerset.mp S.property ht)
+    omega
+  ext t
+  constructor
+  · intro htwice
+    obtain ⟨u,hu,he⟩ := Finset.mem_image.mp htwice
+    obtain ⟨z,hz,he'⟩ := Finset.mem_image.mp hu
+    subst u
+    subst t
+    rwa [inv z hz]
+  · intro ht
+    exact Finset.mem_image.mpr ⟨n-1-t,Finset.mem_image.mpr ⟨t,ht,rfl⟩,inv _ ht⟩
+
+theorem markCode_as_powers {n : ℕ} (S : PossibleMarks n) :
+    markCode (n+1) S.val = ∑ i∈reflectedMarks n S.val, 2^i := by
+  unfold markCode reflectedMarks
+  rw [Finset.sum_image]
+  · rfl
+  · intro i hi j hj he
+    have a := Finset.mem_range.mp (Finset.mem_powerset.mp S.property hi)
+    have b := Finset.mem_range.mp (Finset.mem_powerset.mp S.property hj)
+    change n-1-i=n-1-j at he
+    omega
+
+noncomputable def codeEquiv (n : ℕ) : PossibleMarks n ≃ Fin (2^n) := by
+  have bound (S : PossibleMarks n) : markCode (n+1) S.val < 2^n := by
+    rw [markCode_as_powers S]
+    apply Nat.geomSum_lt (by decide : 2≤2)
+    exact fun k hk => Finset.mem_range.mp (reflection_preserves S hk)
+  let f (S : PossibleMarks n) : Fin (2^n) := ⟨markCode (n+1) S.val,bound S⟩
+  apply Equiv.ofBijective f
+  apply (Fintype.bijective_iff_injective_and_card f).mpr
+  constructor
+  · intro S T he
+    have h : markCode (n+1) S.val=markCode (n+1) T.val := congrArg Fin.val he
+    rw [markCode_as_powers S,markCode_as_powers T] at h
+    have r := Finset.geomSum_injective (n:=2) (by decide) h
+    exact Subtype.ext ((reflection_twice S).symm.trans
+      ((congrArg (reflectedMarks n) r).trans (reflection_twice T)))
+  · simp [PossibleMarks,Finset.card_powerset]
+
+@[simp] theorem codeEquiv_val {n : ℕ} (S : PossibleMarks n) :
+    ((codeEquiv n) S).val=markCode (n+1) S.val := rfl
+
+noncomputable def actualLabels {n : ℕ} (π : Equiv.Perm (Fin (n+1))) : PossibleMarks n := by
+  refine ⟨(markedValues π).image Fin.val,Finset.mem_powerset.mpr ?_⟩
+  intro t ht
+  obtain ⟨u,hu,rfl⟩ := Finset.mem_image.mp ht
+  apply Finset.mem_range.mpr
+  have hne : u≠Fin.last n := fun h => maximum_unmarked π (h ▸ hu)
+  exact lt_of_le_of_ne (Fin.le_last u) (fun h => hne (Fin.ext h))
+
+theorem restrict_actual {n : ℕ} (π : Equiv.Perm (Fin (n+1))) :
+    restrictMarks (n+1) (actualLabels π).val=markedValues π := by
+  ext u
+  simp [actualLabels,Finset.mem_image,Fin.val_injective.eq_iff]
+
+theorem actual_of_class {n : ℕ} (S : PossibleMarks n) (π : MarkClass (restrictMarks (n+1) S.val)) :
+    actualLabels π.val=S := by
+  apply Subtype.ext
+  ext x
+  change x∈(markedValues π.val).image Fin.val ↔ x∈S.val
+  rw [π.property.2,Finset.mem_image]
+  constructor
+  · rintro ⟨u,hu,rfl⟩
+    exact (mem_restrictMarks _ _).mp hu
+  · intro hx
+    have hn := Finset.mem_range.mp (Finset.mem_powerset.mp S.property hx)
+    let u : Fin (n+1) := ⟨x,by omega⟩
+    exact ⟨u,(mem_restrictMarks _ _).mpr hx,rfl⟩
+
+theorem count_by_marked_set (n : ℕ) :
+    avoidanceCount (n+1)=∑ S : PossibleMarks n, tally (n+1) S.val := by
+  classical
+  let A := {π : Equiv.Perm (Fin (n+1)) // Avoids π}
+  let f (π : A) := actualLabels π.val
+  let fiber (S : PossibleMarks n) : {π : A // f π=S} ≃ MarkClass (restrictMarks (n+1) S.val) :=
+    { toFun := fun π => ⟨π.val.val,π.val.property,(restrict_actual _).symm.trans
+        (congrArg (fun u : PossibleMarks n => restrictMarks (n+1) u.val) π.property)⟩
+      invFun := fun π => ⟨⟨π.val,π.property.1⟩,actual_of_class S π⟩
+      left_inv := fun _ => rfl
+      right_inv := fun _ => rfl }
+  let eq := (Equiv.sigmaFiberEquiv f).symm.trans (Equiv.sigmaCongrRight fiber)
+  have count : avoidanceCount (n+1)=Nat.card A := by
+    simp [avoidanceCount,A,Nat.card_eq_fintype_card,Fintype.card_subtype]
+  rw [count]
+  simpa [Nat.card_sigma,tally] using Nat.card_congr eq
+
+theorem dyadic_permutation_count (n : ℕ) :
+    (∑ k∈range (2^n), binary k)=avoidanceCount (n+1) := by
+  rw [count_by_marked_set]
+  calc
+    _ = ∑ k : Fin (2^n), binary k.val := (Fin.sum_univ_eq_sum_range _ _).symm
+    _ = ∑ S : PossibleMarks n, binary (markCode (n+1) S.val) :=
+      ((codeEquiv n).sum_comp (fun k : Fin (2^n) => binary k.val)).symm
+    _ = _ := by
+      apply Finset.sum_congr rfl
+      intro S _
+      apply (tally_eq_binary _ _ ?_).symm
+      intro t ht
+      have := Finset.mem_range.mp (Finset.mem_powerset.mp S.property ht)
+      omega
+
+/-- The original sequence and the count of actual avoiding permutations.
+The only assumptions are the defining equations of the binary sequence. -/
+theorem original_binary_permutation_count (b : ℕ → ℕ) (b0 : b 0=1)
+    (step : ∀ h t, b (2^h*(2*t+1))=∑ i∈range (h+1), (i+1)*b (2^i*t))
+    (n : ℕ) : (∑ k∈range (2^n), b k)=avoidanceCount (n+1) := by
+  calc
+    _ = walks n 0 := by simpa using source_recurrence_implies_dyadic_sum b b0 step n 0
+    _ = _ := (dyadic_powered_catalan n).symm.trans (dyadic_permutation_count n)
+
 #print axioms question_445425
 #print axioms dyadic_eq_callan_row
 #print axioms source_dyadic_count
@@ -1392,5 +1951,13 @@ theorem ordinary_highPrefix_disjoint {n : ℕ} (π : Equiv.Perm (Fin (n+1)))
 #print axioms ordinary_deletion_safe
 #print axioms ordinary_inverse
 #print axioms ordinary_highPrefix_disjoint
+#print axioms classify_marked_output
+#print axioms insertion_output_valid
+#print axioms nonleadingInsertionEquiv
+#print axioms nonleading_count
+#print axioms tally_insert_step
+#print axioms tally_eq_binary
+#print axioms codeEquiv
+#print axioms original_binary_permutation_count
 
 end PoweredCatalanDyadic
