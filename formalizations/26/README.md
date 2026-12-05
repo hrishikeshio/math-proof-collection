@@ -12,6 +12,8 @@ $$A(z)\bigl(Q_0(z)-zQ_1(z)\bigr)=Q_0(z).$$
 
 The constant coefficient of the factor multiplying $A(z)$ is $e$, so the identity determines every $a_n$. Each coefficient of the infinite sum defining $Q_j$ converges absolutely. The proof uses the actual finite permutations at each size, including the empty permutation. [Checked Lean source](PoweredCatalanGeneratingFunction.lean)
 
-The main declarations are `PoweredCatalanSeries.avoidance_generating_function`, `product_series_factors` and `denominator_constant`. The file also proves that the factorial-ratio correction in the manuscript tends to $e^{-1}$. The saddle-point estimate and its transfer to the coefficients of $A$ remain to be checked.
+Write $b_m=[z^m]Q_1(z)$. Lean also verifies formula (3) of the manuscript, which expresses every $b_m$ as a sum of powers of nonnegative integers with fixed positive weights. In particular, $b_{m+1}^2\le b_m b_{m+2}$, and $b_{m+1}/b_m$ tends to infinity. The file checks the Stirling estimate for each weight in formula (4). It also proves that the coefficient of $z^m$ in $Q_0-zQ_1$, divided by $b_m$, tends to zero. The saddle-point estimate for the sum and the final equivalent for $a_n$ remain to be checked. [Manuscript, formulas (3)–(7)](../../powered-catalan-binary/full-asymptotic.md)
+
+The main declarations are `PoweredCatalanSeries.avoidance_generating_function`, `Q_one_moment`, `Q_one_logconvex`, `stirling_weight_limit`, `successive_Q_growth` and `denominator_negligible`.
 
 The single file includes its permutation-counting dependencies. In the collection’s pinned Lean 4.33.1 and Mathlib environment, run `lake env lean -DwarningAsError=true PoweredCatalanGeneratingFunction.lean`. [Pinned Mathlib](https://github.com/leanprover-community/mathlib4/tree/0df444a360eaa60ab8c11dca51a86af692955474)

@@ -2244,6 +2244,419 @@ theorem correction_tendsto : Tendsto correction atTop (𝓝 (Real.exp (-1))) := 
 
 end PoweredCatalanSeries
 
+/-! Elementary finite differences for the Stirling expansion used to obtain
+the moments of the powered Catalan generating series. -/
+
+namespace PoweredCatalanSeries
+open Finset Function
+
+private def diff (f : ℕ → ℝ) (k x : ℕ) : ℝ := (fwdDiff 1)^[k] f x
+
+private theorem diff_zero (f : ℕ → ℝ) (x : ℕ) : diff f 0 x = f x := rfl
+
+private theorem diff_succ (f : ℕ → ℝ) (k x : ℕ) :
+    diff f (k+1) x = diff f k (x+1) - diff f k x := by
+  simp only [diff, Function.iterate_succ_apply', fwdDiff]
+
+private theorem diff_const_succ (c : ℝ) (k x : ℕ) :
+    diff (fun _ => c) (k+1) x = 0 := by
+  induction k generalizing x with
+  | zero => simp [diff_succ, diff_zero]
+  | succ k ih => simp [diff_succ _ (k+1), ih]
+
+private theorem diff_times (f : ℕ → ℝ) (k x : ℕ) :
+    diff (fun t => (t:ℝ)*f t) (k+1) x =
+      ((x:ℝ)+k+1)*diff f (k+1) x + ((k:ℝ)+1)*diff f k x := by
+  induction k generalizing x with
+  | zero =>
+    simp [diff_succ, diff_zero]
+    ring
+  | succ k ih =>
+    rw [diff_succ (fun t => (t:ℝ)*f t) (k+1), ih, ih, diff_succ f (k+1)]
+    rw [diff_succ f k x]
+    push_cast
+    ring
+
+private theorem diff_pow (n k : ℕ) :
+    diff (fun x : ℕ => (x:ℝ)^n) k 0 = (k.factorial:ℝ) * Nat.stirlingSecond n k := by
+  induction n generalizing k with
+  | zero =>
+    cases k with
+    | zero => simp [diff_zero]
+    | succ k => simp [diff_const_succ]
+  | succ n ih =>
+    cases k with
+    | zero => simp [diff_zero]
+    | succ k =>
+      simp_rw [pow_succ' (_:ℝ) n, diff_times]
+      rw [ih, ih, Nat.stirlingSecond_succ_succ, Nat.factorial_succ]
+      push_cast
+      ring
+
+/-- The exact finite signed-power expansion of a Stirling number, including
+the empty case. -/
+theorem factorial_stirling_expansion (n k : ℕ) :
+    (k.factorial:ℝ) * Nat.stirlingSecond n k =
+      ∑ j ∈ range (k+1), (-1:ℝ)^(k-j) * (k.choose j:ℝ) * (j:ℝ)^n := by
+  rw [← diff_pow, diff, fwdDiff_iter_eq_sum_shift]
+  simp [zsmul_eq_mul]
+
+
+end PoweredCatalanSeries
+
+/-! Hrishikesh Huilgolkar, with AI assistance. The finite Stirling expansion
+and an absolutely convergent triangular sum give the moment measure for Q₁. -/
+namespace PoweredCatalanSeries
+open Finset
+
+theorem correction_interval (j : ℕ) : 1/((j:ℝ)+1) ≤ correction j ∧ correction j ≤ 1 := by
+  let f : ℕ → ℝ := fun k => ratio j k / k.factorial
+  have hpos : ∀ k, 0 ≤ f k := by
+    intro k
+    exact div_nonneg (ratio_nonneg _ _) (by positivity)
+  have hf : Summable f := by
+    refine Summable.of_nonneg_of_le hpos ?_ (Real.summable_pow_div_factorial 1)
+    intro k
+    simp only [one_pow]
+    exact div_le_div_of_nonneg_right (ratio_le_one _ _) (by positivity)
+  have hmono : Antitone f := by
+    apply antitone_nat_of_succ_le
+    intro k
+    have hk : ratio j (k+1) ≤ ratio j k := by
+      rw [ratio, prod_range_succ, ← ratio]
+      apply mul_le_of_le_one_right (ratio_nonneg _ _)
+      apply (div_le_one (by positivity)).mpr
+      linarith [Nat.cast_nonneg (k+1) (α:=ℝ)]
+    dsimp [f]
+    apply div_le_div₀ (ratio_nonneg _ _) hk (by positivity)
+    exact_mod_cast Nat.factorial_le (Nat.le_succ k)
+  have heq : (∑' k : ℕ, (-1:ℝ)^k * f k) = correction j := by
+    unfold correction
+    congr 1
+    funext k
+    dsimp [f]
+    ring
+  have h := hf.tendsto_alternating_series_tsum
+  rw [heq] at h
+  have hlo := Antitone.alternating_series_le_tendsto h hmono 1
+  have hhi := Antitone.tendsto_le_alternating_series h hmono 0
+  norm_num [f, ratio, Finset.sum_range_succ] at hlo hhi
+  constructor
+  · have heq : 1/((j:ℝ)+1) = 1-(j:ℝ)/((j:ℝ)+1) := by field_simp; ring
+    rw [heq]
+    linarith
+  · exact hhi
+
+theorem correction_bounds (j : ℕ) : 0 < correction j ∧ correction j ≤ 1 :=
+  ⟨lt_of_lt_of_le (by positivity) (correction_interval j).1, (correction_interval j).2⟩
+
+noncomputable def baseMoment (m j : ℕ) : ℝ :=
+  (j:ℝ)^(m+j)/(j.factorial:ℝ)^2
+
+private noncomputable def triangleTerm (m : ℕ) (p : ℕ × ℕ) : ℝ :=
+  baseMoment m p.1 * ((-1:ℝ)^p.2 / p.2.factorial * ratio p.1 p.2)
+
+private theorem baseMoment_summable (m : ℕ) : Summable (baseMoment m) := by
+  refine Summable.of_nonneg_of_le (fun j => by unfold baseMoment; positivity) ?_
+    (Real.summable_pow_div_factorial ((2:ℝ)^m * Real.exp 1))
+  intro j
+  have hpow : (j:ℝ)^m ≤ ((2:ℝ)^m)^j := by
+    have hn : j ≤ 2^j := Nat.le_of_lt Nat.lt_two_pow_self
+    have hp := Nat.pow_le_pow_left hn m
+    rw [←pow_mul, Nat.mul_comm] at hp
+    rw [←pow_mul]
+    exact_mod_cast hp
+  have hexp := Real.pow_div_factorial_le_exp (x:=(j:ℝ)) (by positivity) j
+  rw [show (j:ℝ)=(j:ℝ)*1 by ring, Real.exp_nat_mul] at hexp
+  simp only [mul_one] at hexp
+  calc
+    baseMoment m j = (j:ℝ)^m * ((j:ℝ)^j / j.factorial) / j.factorial := by
+      simp [baseMoment, pow_add, pow_two, div_eq_mul_inv, mul_inv_rev]
+      ring
+    _ ≤ ((2:ℝ)^m)^j * Real.exp 1 ^ j / j.factorial := by gcongr
+    _ = _ := by rw [mul_pow]
+
+private theorem triangle_summable (m : ℕ) : Summable (triangleTerm m) := by
+  have hf : Summable (fun k : ℕ => (1:ℝ)/k.factorial) := by
+    simpa using Real.summable_pow_div_factorial 1
+  have h := (baseMoment_summable m).mul_of_nonneg hf (fun i => by unfold baseMoment; positivity)
+    (fun _ => by positivity)
+  apply h.of_norm_bounded
+  intro p
+  have hb : 0 ≤ baseMoment m p.1 := by unfold baseMoment; positivity
+  rw [triangleTerm, norm_mul, Real.norm_of_nonneg hb]
+  apply mul_le_mul_of_nonneg_left _ hb
+  rw [norm_mul, norm_div, norm_pow, norm_neg, norm_one, one_pow,
+    Real.norm_of_nonneg (Nat.cast_nonneg _), Real.norm_of_nonneg (ratio_nonneg _ _)]
+  exact mul_le_of_le_one_right (by positivity) (ratio_le_one _ _)
+
+private theorem triangle_antidiagonal (m k : ℕ) :
+    (∑ p∈Finset.HasAntidiagonal.antidiagonal k, triangleTerm m p) =
+      (productCoeff m (1+k):ℝ)/k.factorial := by
+  rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Nat.add_comm 1 k, productCoeff_stirling]
+  have hf := factorial_stirling_expansion (k+m) k
+  have hk : (k.factorial:ℝ) ≠ 0 := by positivity
+  calc
+    _ = (∑ j∈range (k+1), (-1:ℝ)^(k-j) * (k.choose j:ℝ) * (j:ℝ)^(k+m)) /
+        (k.factorial:ℝ)^2 := by
+      rw [Finset.sum_div]
+      apply Finset.sum_congr rfl
+      intro j hj
+      have hjk : j ≤ k := Nat.lt_succ_iff.mp (mem_range.mp hj)
+      have hplus : j+(k-j)=k := by omega
+      have hc : (k.choose j:ℝ) * (j.factorial:ℝ) * ((k-j).factorial:ℝ) = (k.factorial:ℝ) :=
+        by exact_mod_cast Nat.choose_mul_factorial_mul_factorial hjk
+      simp only [triangleTerm, baseMoment, ratio_factorials, hplus]
+      rw [show k+m=(m+j)+(k-j) by omega, pow_add]
+      field_simp
+      rw [← hc]
+      ring
+    _ = _ := by rw [←hf]; field_simp
+
+theorem Q_one_moment (m : ℕ) :
+    Q 1 m = ∑' j : ℕ, baseMoment m j * correction j := by
+  have hs := triangle_summable m
+  let e := Finset.HasAntidiagonal.sigmaAntidiagonalEquivProd (A:=ℕ)
+  have hdiag : (∑' p : ℕ × ℕ, triangleTerm m p) =
+      ∑' k : ℕ, ∑ p∈Finset.HasAntidiagonal.antidiagonal k, triangleTerm m p := by
+    rw [← e.tsum_eq (triangleTerm m)]
+    have hs' : Summable (fun c => triangleTerm m (e c)) := e.summable_iff.mpr hs
+    rw [hs'.tsum_sigma' (fun k => (hasSum_fintype _).summable)]
+    congr 1
+    funext k
+    rw [tsum_fintype]
+    exact Finset.sum_finset_coe (triangleTerm m) (Finset.HasAntidiagonal.antidiagonal k)
+  calc
+    Q 1 m = ∑' k : ℕ, ∑ p∈Finset.HasAntidiagonal.antidiagonal k, triangleTerm m p := by
+      simp only [Q, triangle_antidiagonal]
+    _ = _ := hdiag.symm
+    _ = _ := by
+      rw [hs.tsum_prod]
+      congr 1
+      funext j
+      simp only [triangleTerm, correction, tsum_mul_left]
+
+
+noncomputable def momentTerm (m j : ℕ) : ℝ := baseMoment m j * correction j
+
+theorem momentTerm_summable (m : ℕ) : Summable (momentTerm m) := by
+  have hpos (j : ℕ) : 0 ≤ baseMoment m j := by unfold baseMoment; positivity
+  exact Summable.of_nonneg_of_le
+    (fun j => mul_nonneg (hpos j) (correction_bounds j).1.le)
+    (fun j => mul_le_of_le_one_right (hpos j) (correction_bounds j).2)
+    (baseMoment_summable m)
+
+theorem momentTerm_succ (m j : ℕ) :
+    momentTerm (m+1) j = (j:ℝ)*momentTerm m j := by
+  unfold momentTerm baseMoment
+  rw [show m+1+j=(m+j)+1 by omega, pow_succ]
+  ring
+
+theorem Q_one_pos (m : ℕ) : 0 < Q 1 m := by
+  rw [Q_one_moment]
+  change 0 < ∑' j, momentTerm m j
+  have h : 0 < momentTerm m 1 := by simpa [momentTerm,baseMoment] using (correction_bounds 1).1
+  exact h.trans_le ((momentTerm_summable m).le_tsum 1 (fun j _ => by
+    apply mul_nonneg _ (correction_bounds j).1.le; unfold baseMoment; positivity))
+
+theorem Q_one_logconvex (m : ℕ) : (Q 1 (m+1))^2 ≤ Q 1 m * Q 1 (m+2) := by
+  let c := Q 1 (m+1) / Q 1 m
+  have h (j : ℕ) :
+      momentTerm (m+2) j + c^2*momentTerm m j - (2*c)*momentTerm (m+1) j =
+        ((j:ℝ)-c)^2 * momentTerm m j := by
+    rw [momentTerm_succ (m+1), momentTerm_succ m]
+    ring
+  have hp : 0 ≤ ∑' j, (momentTerm (m+2) j + c^2*momentTerm m j - (2*c)*momentTerm (m+1) j) := by
+    apply tsum_nonneg
+    intro j
+    rw [h]
+    have hb : 0 ≤ baseMoment m j := by unfold baseMoment; positivity
+    exact mul_nonneg (sq_nonneg _) (mul_nonneg hb (correction_bounds j).1.le)
+  rw [((momentTerm_summable (m+2)).add ((momentTerm_summable m).mul_left _)).tsum_sub
+    ((momentTerm_summable (m+1)).mul_left _),
+    (momentTerm_summable (m+2)).tsum_add ((momentTerm_summable m).mul_left _)] at hp
+  simp only [tsum_mul_left, momentTerm, ←Q_one_moment] at hp
+  have hm := Q_one_pos m
+  dsimp [c] at hp
+  field_simp at hp
+  nlinarith
+
+
+open Filter Real
+open scoped Topology
+
+/-- The weight correction to the Touchard moment measure at an individual
+positive integer, normalized so its limit is exp(-1). -/
+theorem stirling_weight_limit :
+    Tendsto (fun j : ℕ => correction j *
+      (Real.sqrt (2*j*Real.pi)*((j:ℝ)/Real.exp 1)^j / j.factorial))
+      atTop (𝓝 (Real.exp (-1))) := by
+  have h : Tendsto (fun j : ℕ => Real.sqrt (2*j*Real.pi)*((j:ℝ)/Real.exp 1)^j /
+      j.factorial) atTop (𝓝 1) :=
+    (Asymptotics.isEquivalent_iff_tendsto_one (Eventually.of_forall
+      (fun n : ℕ => (by positivity : (n.factorial:ℝ) ≠ 0)))).mp
+      Stirling.factorial_isEquivalent_stirling.symm
+  simpa using correction_tendsto.mul h
+
+end PoweredCatalanSeries
+
+/-! Growth estimates from the positive moment representation. -/
+namespace PoweredCatalanSeries
+open Filter Real Finset
+open scoped Topology
+
+theorem moment_power (n j : ℕ) : momentTerm n j = (j:ℝ)^n * momentTerm 0 j := by
+  induction n with
+  | zero => simp
+  | succ n ih => rw [momentTerm_succ, ih, pow_succ]; ring
+
+theorem moment_nonneg (n j : ℕ) : 0 ≤ momentTerm n j := by
+  apply mul_nonneg _ (correction_bounds j).1.le
+  unfold baseMoment
+  positivity
+
+theorem positive_weight (j : ℕ) (hj : 0 < j) : 0 < momentTerm 0 j := by
+  apply mul_pos _ (correction_bounds j).1
+  unfold baseMoment
+  positivity
+
+theorem mass_le_Q (n j : ℕ) : momentTerm n j ≤ Q 1 n := by
+  rw [Q_one_moment]
+  exact (momentTerm_summable n).le_tsum j (fun k _ => moment_nonneg n k)
+
+/-- Every fixed exponential is negligible beside the moments. -/
+theorem powers_over_Q (k : ℕ) :
+    Tendsto (fun n : ℕ => (k:ℝ)^n / Q 1 n) atTop (𝓝 0) := by
+  let j := k+1
+  have hj : 0 < (j:ℝ) := by dsimp [j]; positivity
+  have hw := positive_weight j (by omega)
+  have hk : (k:ℝ)/(j:ℝ) < 1 := (div_lt_one hj).mpr (by dsimp [j]; push_cast; linarith)
+  have hlim := (tendsto_pow_atTop_nhds_zero_of_lt_one (div_nonneg (by positivity) hj.le) hk).div_const
+    (momentTerm 0 j)
+  apply squeeze_zero (fun n => div_nonneg (by positivity) (Q_one_pos n).le) _ (by simpa using hlim)
+  intro n
+  have h := mass_le_Q n j
+  rw [moment_power] at h
+  rw [div_pow, div_div]
+  exact div_le_div_of_nonneg_left (by positivity) (mul_pos (pow_pos hj _) hw) h
+
+
+private theorem next_moment_bound (k n : ℕ) :
+    (k:ℝ)*Q 1 n ≤ Q 1 (n+1) + (k:ℝ)^(n+1)*Q 1 0 := by
+  have h (j : ℕ) : (k:ℝ)*momentTerm n j ≤
+      momentTerm (n+1) j + (k:ℝ)^(n+1)*momentTerm 0 j := by
+    by_cases hj : j < k
+    · apply le_add_of_nonneg_of_le (moment_nonneg _ _)
+      rw [moment_power n j, pow_succ]
+      have hh : (j:ℝ)^n ≤ (k:ℝ)^n := pow_le_pow_left₀ (by positivity) (by exact_mod_cast hj.le) n
+      calc
+        (k:ℝ)*((j:ℝ)^n * momentTerm 0 j) = ((j:ℝ)^n * k)*momentTerm 0 j := by ring
+        _ ≤ _ := mul_le_mul_of_nonneg_right
+          (mul_le_mul_of_nonneg_right hh (Nat.cast_nonneg _)) (moment_nonneg 0 j)
+    · rw [momentTerm_succ]
+      apply le_add_of_le_of_nonneg
+      · exact mul_le_mul_of_nonneg_right (by exact_mod_cast Nat.le_of_not_gt hj) (moment_nonneg n j)
+      · exact mul_nonneg (by positivity) (moment_nonneg _ _)
+  have hl := (momentTerm_summable n).mul_left (k:ℝ)
+  have ht := (momentTerm_summable 0).mul_left ((k:ℝ)^(n+1))
+  have hh := hl.tsum_le_tsum h ((momentTerm_summable (n+1)).add ht)
+  rw [(momentTerm_summable (n+1)).tsum_add ht] at hh
+  simpa only [tsum_mul_left, momentTerm, ←Q_one_moment] using hh
+
+/-- The ratio of two successive moments tends to infinity. -/
+theorem successive_Q_growth : Tendsto (fun n => Q 1 (n+1)/Q 1 n) atTop atTop := by
+  apply tendsto_atTop.2
+  intro b
+  obtain ⟨k,hk⟩ := exists_nat_gt b
+  have small := (powers_over_Q k).const_mul ((k:ℝ)*Q 1 0)
+  have hl : Tendsto (fun n : ℕ => (k:ℝ) - ((k:ℝ)*Q 1 0)*((k:ℝ)^n / Q 1 n))
+      atTop (𝓝 (k:ℝ)) := by simpa using tendsto_const_nhds.sub small
+  filter_upwards [hl.eventually (lt_mem_nhds hk)] with n hn
+  have hb := next_moment_bound k n
+  have hq := Q_one_pos n
+  rw [le_div_iff₀ hq]
+  field_simp at hn
+  rw [pow_succ] at hb
+  nlinarith
+
+theorem previous_Q_negligible : Tendsto (fun n => Q 1 n/Q 1 (n+1)) atTop (𝓝 0) := by
+  simpa [Function.comp_def] using (tendsto_inv_atTop_zero.comp successive_Q_growth)
+
+
+set_option maxHeartbeats 800000 in
+private theorem Q_zero_bound (n k : ℕ) :
+    Q 0 (n+1) ≤ Q 1 (n+1) / ((k:ℝ)+1) +
+      ((k^2:ℕ):ℝ)^(n+1)*Real.exp 1 := by
+  let d := n+1
+  let a : ℕ → ℝ := fun i => (productCoeff d (1+i):ℝ)/i.factorial
+  let h : ℕ → ℝ := fun i => (productCoeff d (i+1):ℝ)/(i+1).factorial
+  have ha : Summable a := poisson_coeff_summable 1 d
+  have hb := poisson_coeff_summable 0 d
+  have hbase : Summable (fun i : ℕ => (productCoeff d i:ℝ)/i.factorial) := by
+    simpa only [Nat.zero_add] using hb
+  have hh := (summable_nat_add_iff (f:=fun i : ℕ => (productCoeff d i:ℝ)/i.factorial) 1).mpr hbase
+  have hsum : Q 0 d = ∑' i, h i := by
+    have ht := hb.tsum_eq_zero_add
+    have hz : productCoeff d 0=0 := by simp [d,productCoeff]
+    simpa only [Q,h,Nat.zero_add,hz,Nat.cast_zero,zero_div,zero_add] using ht
+  have hf : Summable (fun i : ℕ => (1:ℝ)/i.factorial) := by simpa using Real.summable_pow_div_factorial 1
+  have hx (i : ℕ) : h i ≤ a i/((k:ℝ)+1) + ((k^2:ℕ):ℝ)^d * (1/(i.factorial:ℝ)) := by
+    have hapos : 0 ≤ a i := by dsimp [a]; positivity
+    have hsplit : h i = a i / ((i:ℝ)+1) := by
+      dsimp [h,a]
+      rw [Nat.add_comm 1 i, Nat.factorial_succ, div_div, mul_comm (i.factorial:ℝ)]
+      push_cast
+      rfl
+    rw [hsplit]
+    by_cases hki : k ≤ i
+    · apply le_add_of_le_of_nonneg _ (by positivity)
+      exact div_le_div_of_nonneg_left hapos (by positivity) (by exact_mod_cast Nat.add_le_add_right hki 1)
+    · apply le_add_of_nonneg_of_le (div_nonneg hapos (by positivity))
+      apply le_trans (div_le_self hapos (by linarith [Nat.cast_nonneg (α:=ℝ) i]))
+      have hi : 1+i ≤ k := by omega
+      have hp := (productCoeff_bound d (1+i)).trans (Nat.pow_le_pow_left hi (2*d))
+      rw [pow_mul] at hp
+      dsimp [a]
+      rw [←mul_div_assoc,mul_one]
+      exact div_le_div_of_nonneg_right (by exact_mod_cast hp) (by positivity)
+  have hbound := hh.tsum_le_tsum hx ((ha.div_const _).add (hf.mul_left _))
+  rw [(ha.div_const _).tsum_add (hf.mul_left _), tsum_mul_left, tsum_div_const] at hbound
+  have he : (∑' i : ℕ, (1:ℝ)/i.factorial) = Real.exp 1 := by
+    simpa only [Q,productCoeff,Nat.cast_one] using Q_const 0
+  rw [he] at hbound
+  rw [hsum]
+  exact hbound
+
+theorem Q_zero_negligible : Tendsto (fun n => Q 0 (n+1)/Q 1 (n+1)) atTop (𝓝 0) := by
+  apply Metric.tendsto_atTop.mpr
+  intro ε hε
+  obtain ⟨k, hk⟩ := exists_nat_gt (2/ε)
+  have hk' : 1/((k:ℝ)+1) < ε/2 := by
+    rw [div_lt_iff₀ hε] at hk
+    rw [div_lt_iff₀ (by positivity : (0:ℝ)<k+1)]
+    nlinarith
+  have hs := ((powers_over_Q (k^2)).comp (tendsto_add_atTop_nat 1)).mul_const (Real.exp 1)
+  have hs' : Tendsto (fun n : ℕ => ((k^2:ℕ):ℝ)^(n+1)/Q 1 (n+1)*Real.exp 1) atTop (𝓝 0) := by
+    simpa only [Function.comp_def, zero_mul] using hs
+  obtain ⟨N, hN⟩ := eventually_atTop.1 (hs'.eventually (gt_mem_nhds (half_pos hε)))
+  refine ⟨N, fun n hn => ?_⟩
+  have hp := Q_one_pos (n+1)
+  have h0 : 0 ≤ Q 0 (n+1) := tsum_nonneg (fun _ => by positivity)
+  rw [Real.dist_eq, sub_zero, abs_of_nonneg (div_nonneg h0 hp.le)]
+  have hb := div_le_div_of_nonneg_right (Q_zero_bound n k) hp.le
+  rw [add_div, div_right_comm (Q 1 _) _ _, div_self hp.ne', mul_div_right_comm] at hb
+  linarith [hN n hn]
+
+theorem denominator_negligible : Tendsto (fun n => denominator (n+1)/Q 1 (n+1)) atTop (𝓝 0) := by
+  simpa only [denominator, sub_div, sub_zero] using Q_zero_negligible.sub previous_Q_negligible
+
+
+end PoweredCatalanSeries
+
 #print axioms PoweredCatalanSeries.avoidance_generating_function
 #print axioms PoweredCatalanSeries.product_series_factors
-#print axioms PoweredCatalanSeries.correction_tendsto
+#print axioms PoweredCatalanSeries.Q_one_moment
+#print axioms PoweredCatalanSeries.Q_one_logconvex
+#print axioms PoweredCatalanSeries.stirling_weight_limit
+#print axioms PoweredCatalanSeries.successive_Q_growth
+#print axioms PoweredCatalanSeries.denominator_negligible
