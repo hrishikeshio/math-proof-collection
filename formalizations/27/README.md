@@ -18,6 +18,12 @@ $$
 
 The theorems are **SeparatedRises.Exact.hasSum_actual** and **SeparatedRises.Analytic.generating_singularity**. The proof evaluates the real integral and verifies the first-order differential equation for $\log G$. Conjecture 14 concerns the asymptotic of each individual coefficient. Its complex coefficient-extraction argument is given in the research manuscript and remains outside these Lean theorems. [Research manuscript](../../vincular-pair-ascents/exact-asymptotics.md)
 
+**BevanCheonKitaevStretchedGrowth.lean** also proves a sharp upper limit for individual coefficients. With $p_n=A_n/n!$, its theorem **SeparatedRises.Asymptotic.stretched_limsup** states
+
+$$\limsup_{n\to\infty}\frac{\log(R^n p_n)}{n^{1/3}}=3\left(\frac{\pi}{2\sqrt R}\right)^{2/3}.$$
+
+Every larger threshold eventually bounds the sequence from above, and every smaller threshold is exceeded at arbitrarily large lengths. The proof tests the positive series at radii approaching $R$. An all-length lower asymptotic, the power $n^{-5/6}$ and the multiplicative constant remain to be formalized.
+
 Two independent checks are also included. **SeparatedRises.lean** formalizes the authors’ §3.1 rank production for every length. **LogarithmicRate.lean** proves the same exponential constant for the manuscript’s shorter logarithmic recurrence. The direct proof of Conjecture 13 uses the integral comparison and does not require identifying this shorter recurrence with the permutation counts. The new generating-function file establishes the differential equation for the actual series. The separate logarithmic recurrence file and its coefficient definitions have not been formally identified with that differential equation.
 
 ## Reproduce the checks
@@ -27,6 +33,7 @@ Copy each file to the root of a Lean 4.33.1 project with the matching Mathlib. T
 ```sh
 lake env lean BevanCheonKitaevGrowth.lean
 lake env lean BevanCheonKitaevGeneratingFunction.lean
+lake env lean BevanCheonKitaevStretchedGrowth.lean
 lake env lean SeparatedRises.lean
 lake env lean LogarithmicRate.lean
 ```
