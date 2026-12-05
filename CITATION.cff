@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "Please cite the individual manuscript by title and author. To cite the collection, use the metadata below."
+title: "A collection of 33 mathematical proofs"
+authors:
+  - family-names: "Huilgolkar"
+    given-names: "Hrishikesh"
+version: "1.0.0"
+date-released: 2026-12-05
+url: "https://github.com/hrishikeshio/math-proof-collection"
+repository-code: "https://github.com/hrishikeshio/math-proof-collection"
+preferred-citation:
+  type: report
+  authors:
+    - family-names: "Huilgolkar"
+      given-names: "Hrishikesh"
+  title: "A collection of 33 mathematical proofs"
+  year: 2026
+  url: "https://github.com/hrishikeshio/math-proof-collection"
+abstract: "Manuscripts and supporting material for 33 questions in combinatorics, geometry, probability, and related fields."

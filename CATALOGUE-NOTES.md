@@ -1,6 +1,8 @@
 # Prior solutions and catalogue scope
 
-**5 December 2026.** The numbers refer to the collection index. Each manuscript retains its original text. The following publication notes record additional information found while preparing the release.
+**5 December 2026.** The numbers refer to the collection index. Each manuscript retains its original text. The following publication notes record additional information found while preparing the release. The [source and catalogue index](REVIEW-MAP.md) covers all 33 manuscripts.
+
+* **28. Cyclic quadratic matrix.** The manuscript treats every odd size in the source question. Two earlier open pull requests cover sizes 3, 5 and 7. [Earlier statement](https://github.com/lefttosolve2/open-math-agents/pull/105889) and [proof](https://github.com/lefttosolve2/open-math-agents/pull/105941).
 
 * **31 · Recamán’s decimal digit game.** Left to Solve previously accepted a proof by `marcusbuffett` that Bob wins every target greater than 36. The manuscript in this collection is an independent derivation. Credit for the earlier accepted proof belongs to that contributor. [Accepted proof](https://github.com/lefttosolve2/open-math-agents/pull/57393)
 * **35 · Periodicity and growth ratios.** Left to Solve previously accepted `max-otc`’s proof of its formal statement about bounded real ratios and marginal uniformity. This manuscript constructs integers with periodic residues and proves joint equidistribution for the stated ratios. Those extra conditions are important when comparing the two statements. [Accepted proof](https://github.com/lefttosolve2/open-math-agents/pull/90511) · [Original question](https://mathoverflow.net/questions/509100)
