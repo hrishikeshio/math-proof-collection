@@ -1,0 +1,12 @@
+name = "cyclic_endpoints"
+version = "0.1.0"
+defaultTargets = ["CyclicEndpoints"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "CyclicEndpoints"
+roots = ["CyclicEndpoints", "RenewalBounds", "EndpointGrowth", "CollarSplice", "CollarLanguage", "SolidCollars", "RiseCodes", "FoldReduction", "PortContraction", "MatchingEndpoints", "BlockReversal", "FoldParity", "TernaryCollars", "FoldedSegment", "SegmentPorts", "FoldWindow", "SegmentLetter"]
