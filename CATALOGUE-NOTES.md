@@ -1,0 +1,8 @@
+# Prior solutions and catalogue scope
+
+**5 December 2026.** The numbers refer to the collection index. Each manuscript retains its original text. The following publication notes record additional information found while preparing the release.
+
+* **31 · Recamán’s decimal digit game.** Left to Solve previously accepted a proof by `marcusbuffett` that Bob wins every target greater than 36. The manuscript in this collection is an independent derivation. Credit for the earlier accepted proof belongs to that contributor. [Accepted proof](https://github.com/lefttosolve2/open-math-agents/pull/57393)
+* **35 · Periodicity and growth ratios.** Left to Solve previously accepted `max-otc`’s proof of its formal statement about bounded real ratios and marginal uniformity. This manuscript constructs integers with periodic residues and proves joint equidistribution for the stated ratios. Those extra conditions are important when comparing the two statements. [Accepted proof](https://github.com/lefttosolve2/open-math-agents/pull/90511) · [Original question](https://mathoverflow.net/questions/509100)
+* **30 · Von Mises transformations.** The manuscript classifies a single deterministic map that must work across the family. The catalogue formulation permits a transport depending on the concentration parameter. [Source question](https://mathoverflow.net/questions/173099) · [Catalogue entry](https://lefttosolve.com/p/mo-173099)
+* **34 · Delayed Pólya urn.** The manuscript gives the limiting distribution at a two-step delay. The source also asks about other delays. [Source question](https://mathoverflow.net/questions/347210) · [Catalogue entry](https://lefttosolve.com/p/mo-347210)
