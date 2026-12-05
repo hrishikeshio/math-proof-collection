@@ -2,38 +2,39 @@
 
 Hrishikesh Huilgolkar. Lean formalization with AI assistance.
 
-Robert Laudone's Question 4.13 asks whether requiring a final singleton block preserves the exponential growth rate and leaves a positive lower limiting proportion among single-cycle permutations avoiding 132 and 213. **Lean proves an unconditional exponential lower bound for final-singleton permutations. Both conclusions of the question follow from one remaining upper bound on the total count.** The collection manuscript supplies a handwritten argument for that bound. [Laudone, §4, Question 4.13](https://arxiv.org/html/2607.21466v1#S4.SS1) · [Collection manuscript](https://github.com/hrishikeshio/math-proof-collection/blob/main/cyclic-composition-growth/laudone-question-4-13.md) · [Folded path argument, §§1–4](https://github.com/hrishikeshio/math-proof-collection/blob/main/cyclic-composition-growth/balanced.md).
+**Lean verifies both parts of Robert Laudone’s Question 4.13.** Among one-cycle permutations avoiding 132 and 213, those with a final singleton block have the same exponential growth rate as the whole class. Their proportion has a positive lower limit. The proof gives a uniform positive lower bound at every positive size. [Laudone, §4, Question 4.13](https://arxiv.org/html/2607.21466v1#S4.SS1) · [Collection manuscript](https://github.com/hrishikeshio/math-proof-collection/blob/main/cyclic-composition-growth/laudone-question-4-13.md).
 
-## The counted permutations
+## Statement and conventions
 
-In size $m+1$, `total` counts actual permutations of the finite ordered set with one orbit containing every site. The forbidden triples are expressed by their defining inequalities. An avoiding permutation splits into increasing blocks, each above all later blocks. A final singleton is equivalent to the last site mapping to zero, and an initial singleton is equivalent to the first site mapping to the maximum. `first_last_equal` identifies the two endpoint counts by inversion, and `twice_final_le` bounds the final-singleton proportion by one half for sizes at least three. The rise encoding and the criterion for the number of odd blocks are due to Brice Huang. [Huang, §§2 and 4](https://doi.org/10.1016/j.disc.2019.02.011).
+Write $C_n$ for the whole class and $E_n$ for the final-singleton subclass, using counts in both formulas. The public declarations in [LaudoneQuestion.lean](LaudoneQuestion.lean) are
 
-## Unconditional lower bound and finite certificate
+- `CyclicEndpoints.Fold.question_4_13` proves that $E_n^{1/n}$ and $C_n^{1/n}$ converge to the same positive real number and that $E_n/C_n$ is bounded below by a positive constant for all $n\ge1$.
+- `CyclicEndpoints.Fold.final_proportion_liminf` proves $\liminf_{n\to\infty}E_n/C_n>0$ directly.
 
-Write $E_n$ for the count with a final singleton and $B=3001/1000$. For all nonnegative $s,j$, the checked theorem `CyclicEndpoints.Fold.final_supercritical_lower` gives
+[CyclicEndpoints.lean](CyclicEndpoints.lean) defines the counts on actual permutations of `Fin (m+1)`, with $n=m+1$. Eligibility requires a single orbit containing every site, and the two forbidden patterns are expressed by inequalities at three increasing positions. The avoiding permutations split into increasing blocks, each above all subsequent blocks. A final singleton means that the last site maps to zero. Inversion gives equality with the initial-singleton count. For $n\ge3$ each of these counts is at most half the total. The rise encoding and the criterion involving the number of odd blocks use Huang’s description. The stronger residue-class limits discussed in the collection manuscript are outside this formalization. [Huang, §§2 and 4](https://doi.org/10.1016/j.disc.2019.02.011).
 
-$$B^j\le B^{12} E_{s+4j+1}.$$
+## The lower bound
 
-The proof inserts a pair of avoiding permutations on the sides of a smaller permutation. For a letter of weight $k$ the insertion adds $4k$ sites. The first simultaneous cut read from the two ends recovers the weight, both side permutations and the smaller permutation. The theorem `CyclicEndpoints.Collar.all_sizes_splice` transfers the weighted word count to the endpoint count at every positive size.
+In [CollarLanguage.lean](CollarLanguage.lean), an insertion of weight $k$ adds $4k$ sites to an initial-singleton permutation while preserving its single orbit. The first simultaneous cut recovers the two inserted permutations and the original smaller permutation. This gives an injection from words of insertions into genuine endpoint permutations.
 
-`CyclicEndpoints.Fold.mask_card_le` injects the manuscript's disjoint binary-cut pairs into this alphabet. If $U,V$ are the cuts, $K_U,K_V$ their block reversals and $S$ the cyclic shift, the test requires $S K_U K_V$ to have one orbit. The proof doubles the sites and identifies the resulting left and right return maps. `CyclicEndpoints.Fold.certified_prefix` proves that the first twelve alphabet sizes are at least
+[FiniteMaskBridge.lean](FiniteMaskBridge.lean) injects disjoint pairs of cut masks into the insertion alphabet. With $K_U,K_V$ the block reversals of a pair and $S$ a cyclic shift, the certificate checks that $SK_UK_V$ has one orbit. The four modules whose names start with `MaskEntr` give positive witnesses for the first twelve alphabet sizes, in increasing weight order.
 
 ```text
-1, 1, 4, 7, 22, 41, 113, 261, 608, 1525, 3601, 8975.
+1, 1, 4, 7, 22, 41, 113, 261, 608, 1525, 3601, 8975
 ```
 
-The four `MaskEntr*.lean` modules contain positive witnesses for these bounds. Each integer packs an increasing list of cut-pair identifiers. The checker verifies disjointness, traces each shifted orbit, and proves that every site was visited. Strictly increasing identifiers prevent duplicates. The Lean kernel checks the data by reduction. These lower bounds suffice for the weighted estimate. The formalization makes no claim that its lists exhaust the finite classes.
+Each packed integer encodes a strictly increasing list of distinct pairs. The Lean kernel verifies disjointness and checks that the shifted orbit visits every site. These numbers are certified lower bounds. With $B=3001/1000$, `CyclicEndpoints.Fold.final_supercritical_lower` gives $B^j\le B^{12} E_{s+4j+1}$ for every $s,j\ge0$. [CertifiedPrefix.lean](CertifiedPrefix.lean).
 
-## The remaining upper bound
+## The upper bound
 
-`CyclicEndpoints.Fold.question_of_global_fold` has one mathematical hypothesis. Write $C_n$ for the unrestricted count and $F_j$ for the count of words of total weight $j$ over the genuine collar alphabet. The hypothesis asks for a constant $A>0$ such that, for every $m\ge0$ and $q=\lfloor m/4\rfloor$,
+Let $F_j$ count insertion words of total weight $j$ and $q=\lfloor m/4\rfloor$. The theorem `CyclicEndpoints.Fold.global_fold` proves the following inequality for every $m\ge0$,
 
-$$C_{m+1}\le A\sum_{k=0}^{q}(1+k^5)3^k F_{q-k}.$$
+$$C_{m+1}\ \le\ (32\cdot1081600)\sum_{k=0}^q(1+k^5)3^k F_{q-k}.$$
 
-Given this bound, Lean proves both the existence of the same positive limiting nth root for $E_n,C_n$ and the existence of a positive lower bound on $E_n/C_n$ for all $n\ge1$. Constructing and counting a complete encoding of the full folded diagram remains open in Lean.
+The block reversal has at most two marked sites. Fold the boundary positions into two rows and group consecutive positions into pairs. After reflection if necessary, a single word of insertions determines every boundary between the first and last unmarked pairs carrying cuts on both rows. Away from these pairs, the marked sites determine which parity permits a boundary on each row. One ternary digit records whether an unmarked pair has a left cut, a right cut, or neither. Two compressed records give the actual marked sites and their adjacent boundary choices. A bounded number of bits handles the middle and the ends. [CorridorWord.lean](CorridorWord.lean) · [FringeCells.lean](FringeCells.lean) · [MarkerRecords.lean](MarkerRecords.lean).
 
-Several geometric steps toward this upper bound are checked. A transitive product of two involutions has two fixed sites between them, counted with multiplicity. Cut parity follows from the number of fixed sites on one side. Opposite cuts cannot coincide before the midpoint, and the coordinates where their allowed parities differ form an interval. The theorem `CyclicEndpoints.Fold.segment_letter` extracts a genuine collar letter between two consecutive paired cuts, given the boundary positions and absence of internal fixed sites. Theorems `Window.prefix_iff` and `Window.suffix_iff` recover its original boundary bits. The alphabet of weight $k+1$ has at most $3^k$ elements. [Huang, §4](https://doi.org/10.1016/j.disc.2019.02.011) · [Collection proof of the global encoding, §4](https://github.com/hrishikeshio/math-proof-collection/blob/main/cyclic-composition-growth/balanced.md).
+`CyclicEndpoints.Fold.toDescription` proves injectivity by recovering every adjacent descent of the permutation. The polynomial factor counts the marked positions and the interval boundary. The insertion alphabet grows quickly enough to absorb the exterior factor $3^k$. Combining these estimates gives both requested conclusions. [GlobalEncoding.lean](GlobalEncoding.lean) · [EndpointGrowth.lean](EndpointGrowth.lean) · [Collection’s folded-path argument, §§1–4](https://github.com/hrishikeshio/math-proof-collection/blob/main/cyclic-composition-growth/balanced.md).
 
 ## Reproduce
 
-From this directory with `elan` installed, run `lake exe cache get` and then `lake --wfail build`. The toolchain pins Lean v4.33.1 and the manifest pins Mathlib at `0df444a360eaa60ab8c11dca51a86af692955474`. In the research workspace the build process inherits the affinity set by the root `Limit-ResearchCpu.ps1` script. The printed theorems depend only on the standard Lean axioms `propext`, `Classical.choice` and `Quot.sound`.
+From this directory with Elan installed, run `lake exe cache get` and then `lake --wfail build`. The toolchain pins Lean v4.33.1 and the manifest pins Mathlib at `0df444a360eaa60ab8c11dca51a86af692955474`. The research workspace also uses its root `Limit-ResearchCpu.ps1` before building. The final declarations print only the standard Lean axioms `propext`, `Classical.choice` and `Quot.sound`.
