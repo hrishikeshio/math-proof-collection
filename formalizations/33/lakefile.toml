@@ -1,0 +1,12 @@
+name = "cayley_tree_overlap"
+version = "1.0.0"
+defaultTargets = ["CayleyTreeOverlap"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "CayleyTreeOverlap"
+roots = ["RootedTreeDeterminant", "TreeEncoding", "MarkedTree", "GraphSpectrum", "BernoulliPGF", "CoefficientLimit", "TreeProbability", "ZeroOverlap", "CayleyTreeOverlap", "BenderCanfield", "StarSharpness"]
