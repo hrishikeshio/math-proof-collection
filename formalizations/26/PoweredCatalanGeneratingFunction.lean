@@ -2,10 +2,11 @@ import Mathlib
 
 /-!
 # Generating series for permutations avoiding 1–23–4
-Hrishikesh Huilgolkar, with AI assistance. The main result is
-`PoweredCatalanSeries.avoidance_generating_function`. Its coefficients count
-actual permutations. David Callan identified the walk rule. Sergi Elizalde
-asked for the precise asymptotic; that further estimate is outside this file.
+Hrishikesh Huilgolkar, with AI assistance. David Callan identified the walk
+rule for actual permutations, and Sergi Elizalde asked for their precise
+asymptotic behavior. The final theorem gives a multiplicative equivalent in
+terms of two finite classical Touchard polynomials. R. B. Paris gives their
+standard asymptotic expansion in Theorem 1 of arXiv:1606.07883.
 -/
 
 /-!
@@ -2302,6 +2303,27 @@ theorem factorial_stirling_expansion (n k : ℕ) :
   simp [zsmul_eq_mul]
 
 
+theorem powers_from_stirling (n j : ℕ) : (j:ℝ)^n =
+    ∑ k∈range (n+1), ((j.choose k:ℝ)*k.factorial)*(Nat.stirlingSecond n k:ℝ) := by
+  let f (k : ℕ) : ℝ := ((j.choose k:ℝ)*k.factorial)*(Nat.stirlingSecond n k:ℝ)
+  have hn := shift_eq_sum_fwdDiff_iter (1:ℕ) (fun x : ℕ => (x:ℝ)^n) j 0
+  have hd (k : ℕ) : ((fwdDiff (1:ℕ))^[k] (fun x : ℕ => (x:ℝ)^n)) 0 =
+      (k.factorial:ℝ) * Nat.stirlingSecond n k := diff_pow n k
+  have h : (j:ℝ)^n = ∑ k∈range (j+1), f k := by
+    simpa [nsmul_eq_mul,hd,f,mul_assoc] using hn
+  rw [h]
+  change (∑ k∈range (j+1), f k) = ∑ k∈range (n+1), f k
+  obtain hj|hj := le_total j n
+  · apply Finset.sum_subset (range_mono (by omega))
+    intro k _ hk
+    have hkt : j < k := by simp only [mem_range,not_lt] at hk; omega
+    simp [f,Nat.choose_eq_zero_of_lt hkt]
+  · symm
+    apply Finset.sum_subset (range_mono (by omega))
+    intro k _ hk
+    have hkt : n < k := by simp only [mem_range,not_lt] at hk; omega
+    simp [f,Nat.stirlingSecond_eq_zero_of_lt hkt]
+
 end PoweredCatalanSeries
 
 /-! Hrishikesh Huilgolkar, with AI assistance. The finite Stirling expansion
@@ -2653,6 +2675,762 @@ theorem denominator_negligible : Tendsto (fun n => denominator (n+1)/Q 1 (n+1)) 
 
 end PoweredCatalanSeries
 
+/-! A four-step bound for the positive moments, without using a saddle-point estimate.
+Hrishikesh Huilgolkar, with AI assistance. -/
+namespace PoweredCatalanSeries
+open Finset Filter Real
+open scoped Topology
+
+private theorem base_shift (j : ℕ) :
+    baseMoment 0 j ≤ ((j:ℝ)+1)*baseMoment 0 (j+1) := by
+  have h := pow_le_pow_left₀ (show (0:ℝ) ≤ j by positivity)
+    (show (j:ℝ) ≤ j+1 by linarith) j
+  simp only [baseMoment, zero_add, Nat.factorial_succ, Nat.cast_mul, Nat.cast_add, Nat.cast_one]
+  rw [pow_succ]
+  have hf : (0:ℝ) < j.factorial := by positivity
+  field_simp
+  rw [pow_succ]
+  exact mul_le_mul_of_nonneg_right h (by positivity)
+
+private theorem weight_shift (j : ℕ) :
+    momentTerm 0 j ≤ 2*((j:ℝ)+1)^2*momentTerm 0 (j+1) := by
+  have hb : 0 ≤ baseMoment 0 j := by unfold baseMoment; positivity
+  have hc := (correction_interval (j+1)).1
+  push_cast at hc
+  rw [div_le_iff₀ (by positivity)] at hc
+  have hc' : 1 ≤ (2*((j:ℝ)+1))*correction (j+1) := by
+    nlinarith [(correction_bounds (j+1)).1, mul_nonneg (Nat.cast_nonneg (α:=ℝ) j) (correction_bounds (j+1)).1.le]
+  calc
+    momentTerm 0 j ≤ baseMoment 0 j := mul_le_of_le_one_right hb (correction_bounds j).2
+    _ ≤ ((j:ℝ)+1)*baseMoment 0 (j+1) := base_shift j
+    _ ≤ ((j:ℝ)+1)*baseMoment 0 (j+1)*((2*((j:ℝ)+1))*correction (j+1)) :=
+      le_mul_of_one_le_right (by unfold baseMoment; positivity) hc'
+    _ = _ := by unfold momentTerm; ring
+
+private theorem binomial_lower (n j : ℕ) :
+    (((n+2).choose 2:ℕ):ℝ)*(j:ℝ)^n ≤ ((j:ℝ)+1)^(n+2) := by
+  rw [add_comm (j:ℝ) 1, add_pow]
+  have h := Finset.single_le_sum (f:=fun i : ℕ => (1:ℝ)^i * (j:ℝ)^(n+2-i)*((n+2).choose i:ℝ))
+    (fun i _ => by positivity) (show 2 ∈ range (n+2+1) by simp)
+  simpa only [one_pow,one_mul,Nat.add_sub_cancel, mul_comm ((n+2).choose 2:ℝ)] using h
+
+theorem four_step_growth (n : ℕ) :
+    ((n:ℝ)+2)*((n:ℝ)+1)*Q 1 n ≤ 4*Q 1 (n+4) := by
+  have hbin : ((n:ℝ)+2)*((n:ℝ)+1) = ((n+2).choose 2:ℝ)*2 := by
+    have hn : (n+2)*(n+1) = (n+2).choose 2 * 2 := by
+      simpa using Nat.add_one_mul_choose_eq (n+1) 1
+    exact_mod_cast hn
+  have h (j : ℕ) :
+      ((n:ℝ)+2)*((n:ℝ)+1)*momentTerm n j ≤ 4*momentTerm (n+4) (j+1) := by
+    rw [moment_power n, moment_power (n+4), Nat.cast_add, Nat.cast_one, hbin]
+    calc
+      _ = 2*((((n+2).choose 2:ℝ))*(j:ℝ)^n)*momentTerm 0 j := by ring
+      _ ≤ 2*(((j:ℝ)+1)^(n+2))*(2*((j:ℝ)+1)^2*momentTerm 0 (j+1)) :=
+        mul_le_mul (mul_le_mul_of_nonneg_left (binomial_lower n j) (by norm_num))
+          (weight_shift j) (moment_nonneg _ _) (by positivity)
+      _ = _ := by rw [show n+4=(n+2)+2 by omega, pow_add]; ring
+  let c := ((n:ℝ)+2)*((n:ℝ)+1)
+  have ht := (summable_nat_add_iff (f:=momentTerm (n+4)) 1).mpr (momentTerm_summable _)
+  have hb := ((momentTerm_summable n).mul_left c).tsum_le_tsum h (ht.mul_left 4)
+  rw [tsum_mul_left, tsum_mul_left] at hb
+  have hc := (momentTerm_summable (n+4)).tsum_eq_zero_add
+  have hle : (∑' j : ℕ, momentTerm (n+4) (j+1)) ≤ ∑' j, momentTerm (n+4) j := by
+    rw [hc]
+    exact le_add_of_nonneg_left (moment_nonneg _ _)
+  change c*Q 1 n ≤ 4*Q 1 (n+4)
+  simp only [Q_one_moment]
+  exact hb.trans (mul_le_mul_of_nonneg_left hle (by norm_num))
+
+end PoweredCatalanSeries
+
+/-! Division of the moment series by its formal denominator. -/
+namespace PoweredCatalanSeries
+open Filter Finset Real
+open scoped Topology
+
+private theorem ratio_monotone : Monotone (fun n => Q 1 (n+1)/Q 1 n) := by
+  apply monotone_nat_of_le_succ
+  intro n
+  rw [div_le_div_iff₀ (Q_one_pos _) (Q_one_pos _)]
+  nlinarith [Q_one_logconvex n]
+
+private theorem outward_step {a b : ℕ} (h : a ≤ b) :
+    Q 1 (a+1)*Q 1 b ≤ Q 1 a*Q 1 (b+1) := by
+  have hr := ratio_monotone h
+  change Q 1 (a+1)/Q 1 a ≤ Q 1 (b+1)/Q 1 b at hr
+  rw [div_le_div_iff₀ (Q_one_pos _) (Q_one_pos _)] at hr
+  simpa only [mul_comm (Q 1 a) _] using hr
+
+private theorem outward (k j b : ℕ) (h : k+j ≤ b) :
+    Q 1 (k+j)*Q 1 b ≤ Q 1 k*Q 1 (b+j) := by
+  induction j generalizing b with
+  | zero => simp
+  | succ j ih =>
+    exact (outward_step (a:=k+j) (b:=b) (by omega)).trans (by
+      simpa only [Nat.succ_add, Nat.add_succ] using ih (b+1) (by omega))
+
+theorem middle_product (a b k : ℕ) (ha : k ≤ a) (hb : k ≤ b) :
+    Q 1 a*Q 1 b ≤ Q 1 k*Q 1 (a+b-k) := by
+  obtain h|h := le_total a b
+  · simpa only [show k+(a-k)=a by omega, show b+(a-k)=a+b-k by omega] using
+      outward k (a-k) b (by omega)
+  · rw [mul_comm]
+    simpa only [show k+(b-k)=b by omega, show a+(b-k)=a+b-k by omega] using
+      outward k (b-k) a (by omega)
+
+theorem four_step_negligible :
+    Tendsto (fun n : ℕ => ((n:ℝ)+1)*Q 1 n/Q 1 (n+4)) atTop (𝓝 0) := by
+  have h : Tendsto (fun n : ℕ => 4*(1/((n:ℝ)+1))) atTop (𝓝 0) := by
+    simpa using (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜:=ℝ)).const_mul 4
+  apply squeeze_zero (fun n => div_nonneg (mul_nonneg (by positivity) (Q_one_pos _).le) (Q_one_pos _).le) _ h
+  intro n
+  rw [div_le_iff₀ (Q_one_pos _)]
+  have hn : (0:ℝ) < n+1 := by positivity
+  field_simp
+  nlinarith [four_step_growth n, mul_nonneg hn.le (Q_one_pos n).le]
+
+private theorem positive_moments_monotone : Monotone (fun n => Q 1 (n+1)) := by
+  apply monotone_nat_of_le_succ
+  intro n
+  rw [Q_one_moment, Q_one_moment]
+  apply (momentTerm_summable (n+1)).tsum_le_tsum _ (momentTerm_summable (n+2))
+  intro j
+  change momentTerm (n+1) j ≤ momentTerm (n+2) j
+  cases j with
+  | zero => simp [momentTerm_succ]
+  | succ j =>
+    rw [momentTerm_succ (n+1)]
+    exact le_mul_of_one_le_left (moment_nonneg _ _) (by exact_mod_cast Nat.le_add_left 1 j)
+
+private theorem Q_le {i j : ℕ} (hi : 1 ≤ i) (hij : i ≤ j) : Q 1 i ≤ Q 1 j := by
+  simpa only [show i-1+1=i by omega, show j-1+1=j by omega] using
+    positive_moments_monotone (a:=i-1) (b:=j-1) (Nat.sub_le_sub_right hij 1)
+
+private theorem interior_bound (n : ℕ) :
+    (∑ i∈range (n+7), Q 1 (i+1)*Q 1 (n+7-i)) ≤
+      6*(Q 1 3*Q 1 (n+7)) + ((n:ℝ)+1)*(Q 1 4*Q 1 (n+4)) := by
+  let f (i : ℕ) := Q 1 (i+1)*Q 1 (n+7-i)
+  let e := Q 1 3*Q 1 (n+7)
+  let m := Q 1 4*Q 1 (n+4)
+  have hl : (∑ i∈range 3, f i) ≤ ∑ _i∈range 3, e := by
+    apply Finset.sum_le_sum
+    intro i hi
+    have hh := mem_range.mp hi
+    exact mul_le_mul (Q_le (by omega) (by omega)) (Q_le (by omega) (by omega))
+      (Q_one_pos _).le (Q_one_pos _).le
+  have hc : (∑ j∈range (n+1), f (3+j)) ≤ ∑ _j∈range (n+1), m := by
+    apply Finset.sum_le_sum
+    intro j hj
+    have hh := mem_range.mp hj
+    have h := middle_product (3+j+1) (n+7-(3+j)) 4 (by omega) (by omega)
+    simpa only [f,m,show 3+j+1+(n+7-(3+j))-4=n+4 by omega] using h
+  have hr : (∑ j∈range 3, f (3+(n+1)+j)) ≤ ∑ _j∈range 3, e := by
+    apply Finset.sum_le_sum
+    intro j hj
+    have hh := mem_range.mp hj
+    dsimp [e,f]
+    rw [mul_comm (Q 1 3)]
+    exact mul_le_mul (Q_le (by omega) (by omega)) (Q_le (by omega) (by omega))
+      (Q_one_pos _).le (Q_one_pos _).le
+  change (∑ i∈range (n+7), f i) ≤ 6*e + ((n:ℝ)+1)*m
+  rw [show n+7=(3+(n+1))+3 by omega, Finset.sum_range_add, Finset.sum_range_add]
+  simp only [sum_const, card_range, nsmul_eq_mul,Nat.cast_ofNat,Nat.cast_one,Nat.cast_add] at hl hc hr
+  linarith
+
+private noncomputable def convolutionError (n : ℕ) : ℝ :=
+  ∑ t∈range n, |denominator (n-t)| * Q 1 t
+
+theorem convolution_negligible :
+    Tendsto (fun n => convolutionError n / Q 1 n) atTop (𝓝 0) := by
+  have hd := denominator_negligible.abs
+  simp only [abs_zero] at hd
+  obtain ⟨C,hC⟩ := hd.bddAbove_range
+  have hc (n : ℕ) : |denominator (n+1)| ≤ C * Q 1 (n+1) := by
+    have hh := hC (Set.mem_range_self n)
+    simpa only [abs_div, abs_of_pos (Q_one_pos _), div_le_iff₀ (Q_one_pos _)] using hh
+  have hC0 : 0 ≤ C := by
+    have h := hC (Set.mem_range_self 0)
+    exact (abs_nonneg _).trans h
+  apply (tendsto_add_atTop_iff_nat 8).mp
+  have hfirst := (hd.comp (tendsto_add_atTop_nat 7)).mul_const (Q 1 0)
+  have hlast := (previous_Q_negligible.comp (tendsto_add_atTop_nat 7)).const_mul (C*6*Q 1 3)
+  have hmid := (four_step_negligible.comp (tendsto_add_atTop_nat 4)).const_mul (C*Q 1 4)
+  have hu := hfirst.add (hlast.add hmid)
+  simp only [zero_mul,mul_zero,add_zero,Function.comp_def,abs_div,abs_of_pos (Q_one_pos _)] at hu
+  apply squeeze_zero (fun n => div_nonneg (Finset.sum_nonneg (fun _ _ => mul_nonneg (abs_nonneg _) (Q_one_pos _).le)) (Q_one_pos _).le) _ hu
+  intro n
+  have hmore : ((n:ℝ)+1)*(Q 1 4*Q 1 (n+4)) ≤ (((n+4:ℕ):ℝ)+1)*(Q 1 4*Q 1 (n+4)) := by
+    apply mul_le_mul_of_nonneg_right _ (mul_nonneg (Q_one_pos _).le (Q_one_pos _).le)
+    push_cast
+    linarith
+  have hbound := (interior_bound n).trans (add_le_add (le_refl _) hmore)
+  have hs : (∑ i∈range (n+7), |denominator (n+7-i)| * Q 1 (i+1)) ≤
+      C*(∑ i∈range (n+7), Q 1 (i+1)*Q 1 (n+7-i)) := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_le_sum
+    intro i hi
+    have hh := mem_range.mp hi
+    have hg := hc (n+7-i-1)
+    rw [show n+7-i-1+1=n+7-i by omega] at hg
+    calc
+      _ ≤ (C*Q 1 (n+7-i))*Q 1 (i+1) := mul_le_mul_of_nonneg_right hg (Q_one_pos _).le
+      _ = _ := by ring
+  have htop := hs.trans (mul_le_mul_of_nonneg_left hbound hC0)
+  change convolutionError (n+8)/Q 1 (n+8) ≤ _
+  rw [convolutionError, Finset.sum_range_succ']
+  simp only [Nat.succ_sub_succ_eq_sub,Nat.sub_zero]
+  field_simp
+  apply div_le_div_of_nonneg_right _ (Q_one_pos _).le
+  linarith
+
+open PoweredCatalanDyadic
+
+private noncomputable def walkMoment (n : ℕ) : ℝ := (walks n 0:ℝ)
+
+private noncomputable def remainder (n : ℕ) : ℝ :=
+  ∑ t∈range n, denominator (n-t)*walkMoment t
+
+private theorem walk_recurrence (n : ℕ) :
+    Real.exp 1 * walkMoment n = Q 1 n - remainder n := by
+  have h := walk_coefficient_identity walks (fun _ => rfl) (fun _ _ => rfl) n 0
+  rw [sum_range_succ, Nat.sub_self] at h
+  simpa only [zero_add, denominator, Q_const, walkMoment, remainder] using
+    (eq_sub_of_add_eq' h)
+
+private theorem remainder_bound (C : ℝ) (n : ℕ)
+    (h : ∀ t < n, walkMoment t ≤ C*Q 1 t) : |remainder n| ≤ C*convolutionError n := by
+  change |∑ t∈range n, denominator (n-t)*walkMoment t| ≤ _
+  apply (Finset.abs_sum_le_sum_abs _ _).trans
+  rw [convolutionError, Finset.mul_sum]
+  apply Finset.sum_le_sum
+  intro t ht
+  rw [abs_mul, abs_of_nonneg (show 0 ≤ walkMoment t by unfold walkMoment; positivity)]
+  calc
+      _ ≤ |denominator (n-t)| * (C*Q 1 t) := mul_le_mul_of_nonneg_left (h _ (mem_range.mp ht)) (abs_nonneg _)
+    _ = _ := by ring
+
+private theorem walks_uniform : ∃ C : ℝ, 0 ≤ C ∧ ∀ n, walkMoment n ≤ C*Q 1 n := by
+  have he := Real.exp_pos 1
+  obtain ⟨N,hN⟩ := eventually_atTop.1 (convolution_negligible.eventually
+    (gt_mem_nhds (show 0 < Real.exp 1/2 by positivity)))
+  let C := max (2/Real.exp 1) (∑ t∈range N, walkMoment t / Q 1 t)
+  have hC : 2/Real.exp 1 ≤ C := le_max_left _ _
+  have hC0 : 0 ≤ C := (by positivity : 0 ≤ 2/Real.exp 1).trans hC
+  refine ⟨C,hC0, ?_⟩
+  intro n
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    by_cases hsmall : n < N
+    · apply (div_le_iff₀ (Q_one_pos n)).mp
+      apply le_trans _ (le_max_right _ _)
+      exact Finset.single_le_sum (f:=fun i => walkMoment i / Q 1 i)
+        (fun i _ => div_nonneg (by unfold walkMoment; positivity) (Q_one_pos _).le)
+        (mem_range.mpr hsmall)
+    · have hb := remainder_bound C n ih
+      have hlow := neg_abs_le (remainder n)
+      have hr := walk_recurrence n
+      have hs := (div_lt_iff₀ (Q_one_pos n)).mp (hN n (by omega))
+      have hc := (div_le_iff₀ he).mp hC
+      have ht := mul_le_mul_of_nonneg_left hs.le hC0
+      have hk := mul_le_mul_of_nonneg_right hc (Q_one_pos n).le
+      apply le_of_mul_le_mul_left (a:=Real.exp 1) _ he
+      nlinarith
+
+/-- The permutation count is asymptotic to the explicit moment series from formula (3), divided by e. -/
+theorem avoidance_moment_equivalent :
+    Tendsto (fun n : ℕ => (avoidanceCount (n+1):ℝ)/Q 1 n) atTop (𝓝 (1/Real.exp 1)) := by
+  obtain ⟨C, _, hC⟩ := walks_uniform
+  have hl : Tendsto (fun n => |remainder n|/Q 1 n) atTop (𝓝 0) := by
+    apply squeeze_zero (f:=fun n => |remainder n|/Q 1 n) (g:=fun n => C*(convolutionError n/Q 1 n))
+      (fun n => div_nonneg (abs_nonneg _) (Q_one_pos _).le)
+    · intro n
+      rw [←mul_div_assoc]
+      exact div_le_div_of_nonneg_right (remainder_bound C n (fun t _ => hC t)) (Q_one_pos n).le
+    · simpa only [mul_div_assoc, mul_zero] using convolution_negligible.const_mul C
+  have hr : Tendsto (fun n => remainder n/Q 1 n) atTop (𝓝 0) := by
+    apply tendsto_zero_iff_norm_tendsto_zero.mpr
+    simpa only [Real.norm_eq_abs, abs_div, abs_of_pos (Q_one_pos _)] using hl
+  have hf := (tendsto_const_nhds (x:=(1:ℝ))).sub hr
+  rw [sub_zero] at hf
+  apply (hf.div_const (Real.exp 1)).congr'
+  apply Eventually.of_forall
+  intro n
+  have ha := (dyadic_powered_catalan n).symm.trans (dyadic_permutation_count n)
+  change (1-remainder n/Q 1 n)/Real.exp 1 = (avoidanceCount (n+1):ℝ)/Q 1 n
+  rw [←ha]
+  have h := walk_recurrence n
+  dsimp [walkMoment] at h
+  field_simp [ne_of_gt (Q_one_pos n), Real.exp_ne_zero]
+  linarith
+
+
+end PoweredCatalanSeries
+
+/-! Averaging the Stirling estimate against the powered Catalan moment measure. -/
+namespace PoweredCatalanSeries
+open Filter Real
+open scoped Topology
+
+private theorem weighted_summable (f : ℕ → ℝ) {a : ℝ} (hf : Tendsto f atTop (𝓝 a)) (n : ℕ) :
+    Summable (fun j => f j * momentTerm n j) := by
+  obtain ⟨C,hC⟩ := hf.abs.bddAbove_range
+  apply ((momentTerm_summable n).mul_left C).of_norm_bounded
+  intro j
+  simp only [Real.norm_eq_abs, abs_mul, abs_of_nonneg (moment_nonneg _ _)]
+  exact mul_le_mul_of_nonneg_right (hC (Set.mem_range_self j)) (moment_nonneg _ _)
+
+private theorem weighted_zero (g : ℕ → ℝ) (hg : Tendsto g atTop (𝓝 0)) :
+    Tendsto (fun n => (∑' j, g j * momentTerm n j)/Q 1 n) atTop (𝓝 0) := by
+  obtain ⟨C,hC⟩ := hg.abs.bddAbove_range
+  have hC0 : 0 ≤ C := (abs_nonneg _).trans (hC (Set.mem_range_self 0))
+  apply Metric.tendsto_atTop.mpr
+  intro ε hε
+  obtain ⟨k,hk⟩ := Metric.tendsto_atTop.mp hg (ε/2) (half_pos hε)
+  have hl := (powers_over_Q k).const_mul (C*Q 1 0)
+  simp only [mul_zero] at hl
+  obtain ⟨N,hN⟩ := eventually_atTop.1 (hl.eventually (gt_mem_nhds (half_pos hε)))
+  refine ⟨N,fun n hn => ?_⟩
+  let c := C*(k:ℝ)^n
+  have hw (j : ℕ) : |g j * momentTerm n j| ≤ c*momentTerm 0 j+(ε/2)*momentTerm n j := by
+    rw [abs_mul,abs_of_nonneg (moment_nonneg _ _)]
+    by_cases hj : k ≤ j
+    · apply le_add_of_nonneg_of_le (mul_nonneg (mul_nonneg hC0 (by positivity)) (moment_nonneg _ _))
+      exact mul_le_mul_of_nonneg_right (by simpa [Real.dist_eq] using (hk j hj).le) (moment_nonneg _ _)
+    · apply le_add_of_le_of_nonneg _ (mul_nonneg (half_pos hε).le (moment_nonneg _ _))
+      rw [moment_power n j, ←mul_assoc]
+      exact mul_le_mul_of_nonneg_right (mul_le_mul (hC (Set.mem_range_self j))
+        (pow_le_pow_left₀ (by positivity) (by exact_mod_cast (Nat.le_of_not_ge hj)) _)
+        (by positivity) hC0) (moment_nonneg _ _)
+  have hs := weighted_summable g hg n
+  have hh := (norm_tsum_le_tsum_norm hs.norm).trans (hs.norm.tsum_le_tsum hw
+    (((momentTerm_summable 0).mul_left c).add ((momentTerm_summable n).mul_left (ε/2))))
+  rw [((momentTerm_summable 0).mul_left c).tsum_add ((momentTerm_summable n).mul_left (ε/2))] at hh
+  simp only [Real.norm_eq_abs,tsum_mul_left,momentTerm,←Q_one_moment] at hh
+  rw [Real.dist_eq,sub_zero,abs_div,abs_of_pos (Q_one_pos _),div_lt_iff₀ (Q_one_pos _)]
+  have hb := hN n hn
+  rw [←mul_div_assoc,div_lt_iff₀ (Q_one_pos _)] at hb
+  dsimp [c] at hh
+  change |∑' j, g j*(baseMoment n j*correction j)| < _
+  linarith
+
+theorem weighted_average (f : ℕ → ℝ) {a : ℝ} (hf : Tendsto f atTop (𝓝 a)) :
+    Tendsto (fun n => (∑' j, f j*momentTerm n j)/Q 1 n) atTop (𝓝 a) := by
+  have h := weighted_zero (fun j => f j-a) (by simpa using hf.sub_const a)
+  have hh := h.add_const a
+  rw [zero_add] at hh
+  apply hh.congr'
+  apply Eventually.of_forall
+  intro n
+  simp only [sub_mul]
+  rw [(weighted_summable f hf n).tsum_sub ((momentTerm_summable n).mul_left a), tsum_mul_left]
+  have hq : (∑' j, momentTerm n j) = Q 1 n := (Q_one_moment n).symm
+  rw [hq]
+  field_simp [(Q_one_pos n).ne']
+  ring
+
+noncomputable def reciprocalCorrection (j : ℕ) : ℝ :=
+  (correction j * (sqrt (2*(j:ℝ)*Real.pi)*((j:ℝ)/exp 1)^j / j.factorial))⁻¹
+
+private theorem reciprocal_limit : Tendsto reciprocalCorrection atTop (𝓝 (exp 1)) := by
+  unfold reciprocalCorrection
+  simpa only [exp_neg,inv_inv] using
+    (stirling_weight_limit.inv₀ (Real.exp_ne_zero _))
+
+/-- A positive sum in the generalized Touchard moment has no alternating correction factors. -/
+noncomputable def touchardMoment (n : ℕ) : ℝ :=
+  ∑' j : ℕ, ((j:ℝ)^n*(exp 1)^j) / ((j.factorial:ℝ)*sqrt (2*(j:ℝ)*Real.pi))
+
+private theorem simplify_weight (n j : ℕ) :
+    reciprocalCorrection j * momentTerm n j =
+      ((j:ℝ)^n*(exp 1)^j) / ((j.factorial:ℝ)*sqrt (2*(j:ℝ)*Real.pi)) := by
+  cases j with
+  | zero => simp [reciprocalCorrection,momentTerm,baseMoment]
+  | succ j =>
+    have hj : (0:ℝ)<(j+1:ℕ) := by positivity
+    have hπ := Real.pi_pos
+    have hs : (0:ℝ) < sqrt (2*((j+1:ℕ):ℝ)*Real.pi) := by positivity
+    have hc := (correction_bounds (j+1)).1
+    simp only [reciprocalCorrection,momentTerm,baseMoment,pow_add,div_pow]
+    field_simp
+
+theorem touchard_moment_limit : Tendsto (fun n => touchardMoment n / Q 1 n) atTop (𝓝 (exp 1)) := by
+  simpa only [simplify_weight,touchardMoment] using weighted_average reciprocalCorrection reciprocal_limit
+
+end PoweredCatalanSeries
+
+namespace PoweredCatalanSeries
+open Filter Real PoweredCatalanDyadic
+open scoped Topology
+
+/-- An asymptotic equivalent for the actual number of pattern avoiders in
+terms of a single Poisson moment of noninteger order. -/
+theorem avoidance_touchard_equivalent :
+    Tendsto (fun n : ℕ => (avoidanceCount (n+1):ℝ)/touchardMoment n) atTop (𝓝 (exp (-2))) := by
+  have h := avoidance_moment_equivalent.div touchard_moment_limit (Real.exp_ne_zero _)
+  have he : 1 / exp 1 / exp 1 = exp (-2) := by
+    rw [show (-2:ℝ) = -(1+1) by norm_num, exp_neg, exp_add]
+    ring
+  rw [he] at h
+  apply h.congr'
+  apply Eventually.of_forall
+  intro n
+  change (avoidanceCount (n+1):ℝ)/Q 1 n/(touchardMoment n/Q 1 n) = _
+  simp [div_div_div_cancel_right₀ (Q_one_pos n).ne']
+
+end PoweredCatalanSeries
+
+/-! Integer and half-integer moments of the Poisson weights at parameter e. -/
+namespace PoweredCatalanSeries
+open Filter Finset Real
+open scoped Topology
+
+noncomputable def poissonTerm (n j : ℕ) : ℝ := (j:ℝ)^n*(exp 1)^j/j.factorial
+noncomputable def poissonMoment (n : ℕ) : ℝ := ∑' j, poissonTerm n j
+
+theorem poisson_nonneg (n j : ℕ) : 0 ≤ poissonTerm n j := by unfold poissonTerm; positivity
+
+theorem poisson_summable (n : ℕ) : Summable (poissonTerm n) := by
+  apply Summable.of_nonneg_of_le (poisson_nonneg n) _ (Real.summable_pow_div_factorial ((2:ℝ)^n*exp 1))
+  intro j
+  have h : (j:ℝ)^n ≤ ((2:ℝ)^n)^j := by
+    have h := Nat.pow_le_pow_left (Nat.le_of_lt (Nat.lt_two_pow_self (n:=j))) n
+    rw [←pow_mul,Nat.mul_comm] at h
+    rw [←pow_mul]
+    exact_mod_cast h
+  rw [mul_pow]
+  exact div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right h (by positivity)) (by positivity)
+
+theorem poisson_next (n j : ℕ) : poissonTerm (n+1) j = (j:ℝ)*poissonTerm n j := by
+  unfold poissonTerm
+  rw [pow_succ]
+  ring
+
+private noncomputable def tilted (n j : ℕ) : ℝ := poissonTerm (n+1) (j+1)
+
+private theorem zero_weight (n : ℕ) : poissonTerm (n+1) 0=0 := by simp [poissonTerm]
+
+private theorem tilted_summable (n : ℕ) : Summable (tilted n) :=
+  (summable_nat_add_iff 1).mpr (poisson_summable _)
+
+private theorem tilted_mass (n : ℕ) : (∑' j, tilted n j) = poissonMoment (n+1) := by
+  simpa only [poissonMoment,zero_weight,zero_add,tilted] using (poisson_summable (n+1)).tsum_eq_zero_add.symm
+
+private theorem tilted_first_identity (n j : ℕ) :
+    (j:ℝ)*tilted n j = tilted (n+1) j - tilted n j := by
+  unfold tilted
+  rw [poisson_next (n+1)]
+  push_cast
+  ring
+
+private theorem tilted_first_sum (n : ℕ) :
+    HasSum (fun j : ℕ => (j:ℝ)*tilted n j) (poissonMoment (n+2)-poissonMoment (n+1)) := by
+  simp only [tilted_first_identity]
+  rw [←tilted_mass (n+1), ←tilted_mass n]
+  exact (tilted_summable (n+1)).hasSum.sub (tilted_summable n).hasSum
+
+private theorem poisson_first_sum (n : ℕ) :
+    HasSum (fun j : ℕ => (j:ℝ)*poissonTerm n j) (poissonMoment (n+1)) := by
+  simp only [←poisson_next]
+  exact (poisson_summable _).hasSum
+
+private theorem tilt_formula (n j : ℕ) :
+    tilted n j = (((j:ℝ)+1)^n*(exp 1)^(j+1))/j.factorial := by
+  dsimp [tilted,poissonTerm]
+  rw [Nat.factorial_succ,pow_succ ((j+1:ℕ):ℝ)]
+  push_cast
+  field_simp
+
+private theorem ordered_tilt (n i j : ℕ) (hij : i ≤ j) :
+    poissonTerm n i * tilted n j ≤ tilted n i * poissonTerm n j := by
+  have h : (i:ℝ)*((j:ℝ)+1) ≤ ((i:ℝ)+1)*j := by
+    have hh : (i:ℝ) ≤ j := by exact_mod_cast hij
+    linarith
+  have hp := pow_le_pow_left₀ (mul_nonneg (by positivity) (by positivity)) h n
+  rw [mul_pow,mul_pow] at hp
+  rw [tilt_formula,tilt_formula,poissonTerm,poissonTerm,pow_succ (exp 1) j,pow_succ (exp 1) i]
+  field_simp
+  nlinarith [mul_le_mul_of_nonneg_right hp (show 0 ≤ (exp 1)^i*(exp 1)^j*exp 1 by positivity)]
+
+private theorem covariance_term (n i j : ℕ) :
+    ((i:ℝ)-j)*(tilted n i*poissonTerm n j - poissonTerm n i*tilted n j) ≤ 0 := by
+  obtain h|h := le_total i j
+  · apply mul_nonpos_of_nonpos_of_nonneg (by exact_mod_cast sub_nonpos.mpr (show (i:ℝ) ≤ j by exact_mod_cast h))
+    exact sub_nonneg.mpr (ordered_tilt _ _ _ h)
+  · apply mul_nonpos_of_nonneg_of_nonpos (by exact_mod_cast sub_nonneg.mpr (show (j:ℝ) ≤ i by exact_mod_cast h))
+    exact sub_nonpos.mpr (by simpa only [mul_comm] using ordered_tilt n j i h)
+
+private theorem covariance_row (n i : ℕ) :
+    ((i:ℝ)*tilted n i)*poissonMoment n + poissonTerm n i*(poissonMoment (n+2)-poissonMoment (n+1)) ≤
+    ((i:ℝ)*poissonTerm n i)*poissonMoment (n+1) + tilted n i*poissonMoment (n+1) := by
+  have hl := (((poisson_summable n).hasSum.mul_left ((i:ℝ)*tilted n i)).add
+    ((tilted_first_sum n).mul_left (poissonTerm n i)))
+  have hr := (((tilted_summable n).hasSum.mul_left ((i:ℝ)*poissonTerm n i)).add
+    ((poisson_first_sum n).mul_left (tilted n i)))
+  rw [tilted_mass] at hr
+  apply hasSum_le _ hl hr
+  intro j
+  have h := covariance_term n i j
+  linarith
+
+theorem poisson_variance_bound (n : ℕ) :
+    poissonMoment n * poissonMoment (n+2) ≤ (poissonMoment (n+1))^2 + poissonMoment n*poissonMoment (n+1) := by
+  have hl := ((tilted_first_sum n).mul_right (poissonMoment n)).add
+    ((poisson_summable n).hasSum.mul_right (poissonMoment (n+2)-poissonMoment (n+1)))
+  have hr := ((poisson_first_sum n).mul_right (poissonMoment (n+1))).add
+    ((tilted_summable n).hasSum.mul_right (poissonMoment (n+1)))
+  rw [tilted_mass] at hr
+  have h := hasSum_le (covariance_row n) hl hr
+  change _ + poissonMoment n*_ ≤ _ at h
+  nlinarith
+
+
+theorem poisson_pos (n : ℕ) : 0 < poissonMoment n := by
+  have hp : 0 < poissonTerm n 1 := by unfold poissonTerm; positivity
+  exact hp.trans_le ((poisson_summable n).le_tsum 1 (fun j _ => poisson_nonneg n j))
+
+private theorem poisson_power (n j : ℕ) : poissonTerm n j = (j:ℝ)^n*poissonTerm 0 j := by
+  simp [poissonTerm, mul_div_assoc]
+
+private theorem poisson_exponential (k : ℕ) :
+    Tendsto (fun n : ℕ => (k:ℝ)^n / poissonMoment n) atTop (𝓝 0) := by
+  let j := k+1
+  have hj : 0 < (j:ℝ) := by dsimp [j]; positivity
+  have hw : 0 < poissonTerm 0 j := by unfold poissonTerm; positivity
+  have hk : (k:ℝ)/(j:ℝ) < 1 := (div_lt_one hj).mpr (by dsimp [j]; push_cast; linarith)
+  have hlim := (tendsto_pow_atTop_nhds_zero_of_lt_one (div_nonneg (by positivity) hj.le) hk).div_const
+    (poissonTerm 0 j)
+  apply squeeze_zero (fun n => div_nonneg (by positivity) (poisson_pos n).le) _ (by simpa using hlim)
+  intro n
+  have h := (poisson_summable n).le_tsum j (fun i _ => poisson_nonneg n i)
+  rw [poisson_power n j] at h
+  rw [div_pow, div_div]
+  exact div_le_div_of_nonneg_left (by positivity) (mul_pos (pow_pos hj _) hw) h
+
+noncomputable def meanSize (n : ℕ) : ℝ := poissonMoment (n+1)/poissonMoment n
+
+private theorem mean_pos (n : ℕ) : 0 < meanSize n := div_pos (poisson_pos _) (poisson_pos _)
+
+theorem mean_diverges : Tendsto meanSize atTop atTop := by
+  apply tendsto_atTop.2
+  intro b
+  obtain ⟨k,hk⟩ := exists_nat_gt b
+  have small := (poisson_exponential k).const_mul ((k:ℝ)*poissonMoment 0)
+  have hl : Tendsto (fun n : ℕ => (k:ℝ) - ((k:ℝ)*poissonMoment 0)*((k:ℝ)^n / poissonMoment n))
+      atTop (𝓝 (k:ℝ)) := by simpa using tendsto_const_nhds.sub small
+  filter_upwards [hl.eventually (lt_mem_nhds hk)] with n hn
+  have hh (j : ℕ) : (k:ℝ)*poissonTerm n j ≤ poissonTerm (n+1) j + (k:ℝ)^(n+1)*poissonTerm 0 j := by
+    by_cases hj : j < k
+    · apply le_add_of_nonneg_of_le (poisson_nonneg _ _)
+      rw [poisson_power n j,pow_succ,mul_left_comm,←mul_assoc]
+      exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right
+        (pow_le_pow_left₀ (by positivity) (by exact_mod_cast hj.le) _) (by positivity)) (poisson_nonneg _ _)
+    · rw [poisson_next]
+      exact le_add_of_le_of_nonneg (mul_le_mul_of_nonneg_right (by exact_mod_cast Nat.le_of_not_gt hj) (poisson_nonneg _ _))
+        (mul_nonneg (by positivity) (poisson_nonneg _ _))
+  have ht := (poisson_summable 0).mul_left ((k:ℝ)^(n+1))
+  have hb := ((poisson_summable n).mul_left (k:ℝ)).tsum_le_tsum hh ((poisson_summable (n+1)).add ht)
+  rw [(poisson_summable (n+1)).tsum_add ht] at hb
+  simp only [tsum_mul_left,pow_succ] at hb
+  change (k:ℝ)*poissonMoment n ≤ poissonMoment (n+1) + (k:ℝ)^n*k*poissonMoment 0 at hb
+  change b ≤ poissonMoment (n+1) / poissonMoment n
+  rw [le_div_iff₀ (poisson_pos n)]
+  field_simp [(poisson_pos n).ne'] at hn
+  rw [lt_div_iff₀ (poisson_pos n)] at hn
+  nlinarith
+
+noncomputable def halfMoment (n : ℕ) : ℝ := ∑' j : ℕ, sqrt j * poissonTerm n j
+
+theorem half_summable (n : ℕ) : Summable (fun j : ℕ => sqrt j * poissonTerm n j) := by
+  apply Summable.of_nonneg_of_le (fun j => mul_nonneg (sqrt_nonneg _) (poisson_nonneg _ _)) _
+    ((poisson_summable n).add (poisson_summable (n+1)))
+  intro j
+  rw [poisson_next,←one_add_mul]
+  apply mul_le_mul_of_nonneg_right _ (poisson_nonneg _ _)
+  have hj := Real.sq_sqrt (Nat.cast_nonneg (α:=ℝ) j)
+  nlinarith [sq_nonneg (sqrt (j:ℝ)-1)]
+
+private theorem std_bounds (n : ℕ) :
+    0 ≤ 2*poissonMoment (n+1) - 2*sqrt (meanSize n)*halfMoment n ∧
+      2*poissonMoment (n+1) - 2*sqrt (meanSize n)*halfMoment n ≤ poissonMoment n := by
+  let m := meanSize n
+  have hm : 0 < m := mean_pos _
+  have hm' : m*poissonMoment n = poissonMoment (n+1) := div_mul_cancel₀ _ (poisson_pos _).ne'
+  have hs := Real.sq_sqrt hm.le
+  let v (j : ℕ) := (sqrt (j:ℝ)-sqrt m)^2*poissonTerm n j
+  have hv : HasSum v (2*poissonMoment (n+1)-2*sqrt m*halfMoment n) := by
+    have h := ((poisson_summable (n+1)).hasSum.add ((poisson_summable n).hasSum.mul_left m)).sub
+      ((half_summable n).hasSum.mul_left (2*sqrt m))
+    change HasSum _ (poissonMoment (n+1)+m*poissonMoment n-2*sqrt m*halfMoment n) at h
+    convert h using 1
+    · funext j
+      dsimp [v]
+      rw [poisson_next]
+      linear_combination poissonTerm n j * (Real.sq_sqrt (Nat.cast_nonneg (α:=ℝ) j)) + poissonTerm n j * hs
+    · rw [hm']; ring
+  have hw := (((poisson_summable (n+2)).hasSum.add ((poisson_summable n).hasSum.mul_left (m^2))).sub
+    ((poisson_summable (n+1)).hasSum.mul_left (2*m))).div_const m
+  have hle (j : ℕ) : v j ≤ (poissonTerm (n+2) j+m^2*poissonTerm n j - 2*m*poissonTerm (n+1) j)/m := by
+    rw [poisson_next (n+1),poisson_next n]
+    have t := Real.sq_sqrt (Nat.cast_nonneg (α:=ℝ) j)
+    have h : m*(sqrt (j:ℝ)-sqrt m)^2 ≤ ((j:ℝ)-m)^2 := by
+      calc
+        _ ≤ (sqrt (j:ℝ)+sqrt m)^2*(sqrt (j:ℝ)-sqrt m)^2 := by
+          apply mul_le_mul_of_nonneg_right _ (sq_nonneg _)
+          nlinarith [mul_nonneg (sqrt_nonneg (j:ℝ)) (sqrt_nonneg m)]
+        _ = _ := by
+          rw [←mul_pow]
+          congr 1
+          nlinarith
+    rw [le_div_iff₀ hm]
+    dsimp [v]
+    nlinarith [mul_le_mul_of_nonneg_right h (poisson_nonneg n j)]
+  refine ⟨?_, (hasSum_le hle hv hw).trans ?_⟩
+  · rw [←hv.tsum_eq]
+    exact tsum_nonneg (fun i => mul_nonneg (sq_nonneg _) (poisson_nonneg _ _))
+  change (poissonMoment (n+2)+m^2*poissonMoment n-2*m*poissonMoment (n+1))/m ≤ _
+  rw [div_le_iff₀ hm]
+  have hb := poisson_variance_bound n
+  apply le_of_mul_le_mul_left (a:=poissonMoment n) _ (poisson_pos n)
+  nlinarith [congrArg (fun x : ℝ => x*x) hm',congrArg (fun x : ℝ => x*poissonMoment n) hm',
+    congrArg (fun x : ℝ => x*poissonMoment (n+1)) hm']
+
+
+theorem half_moment_equivalent :
+    Tendsto (fun n => halfMoment n / sqrt (poissonMoment n*poissonMoment (n+1))) atTop (𝓝 1) := by
+  have hlimit : Tendsto (fun n => (meanSize n)⁻¹) atTop (𝓝 0) := by
+    simpa only [Function.comp_def] using tendsto_inv_atTop_zero.comp mean_diverges
+  have scaled : Tendsto (fun n => 1-sqrt (meanSize n)*halfMoment n/poissonMoment (n+1)) atTop (𝓝 0) := by
+    apply squeeze_zero (g:=fun n => (meanSize n)⁻¹)
+    · intro n
+      have hs := (std_bounds n).1
+      apply sub_nonneg.mpr
+      rw [div_le_one (poisson_pos _)]
+      linarith
+    · intro n
+      rw [show (meanSize n)⁻¹ = poissonMoment n/poissonMoment (n+1) by simp [meanSize]]
+      rw [sub_le_iff_le_add,←add_div, le_div_iff₀ (poisson_pos _),one_mul]
+      have h := std_bounds n
+      linarith
+    · exact hlimit
+  have hh := tendsto_const_nhds (x:=(1:ℝ)) |>.sub scaled
+  rw [sub_zero] at hh
+  apply hh.congr'
+  apply Eventually.of_forall
+  intro n
+  change 1-(1-sqrt (meanSize n)*halfMoment n/poissonMoment (n+1)) =
+    halfMoment n / sqrt (poissonMoment n * poissonMoment (n+1))
+  rw [sub_sub_cancel,meanSize,sqrt_div (poisson_pos _).le,sqrt_mul (poisson_pos _).le]
+  have h := Real.sq_sqrt (poisson_pos (n+1)).le
+  field_simp [ne_of_gt (sqrt_pos.mpr (poisson_pos _)),(poisson_pos _).ne']
+  nlinarith [congrArg (fun x : ℝ => halfMoment n*x) h]
+
+end PoweredCatalanSeries
+
+/-! The asymptotic equivalent for actual permutations using the classical
+Touchard polynomials. R. B. Paris, *The asymptotics of the Touchard polynomials*,
+equations (1.1) and (1.3), gives the two standard expressions. -/
+namespace PoweredCatalanSeries
+open Real Filter Finset PoweredCatalanDyadic
+open scoped Topology
+
+noncomputable def touchard (n : ℕ) (x : ℝ) : ℝ :=
+  ∑ k∈range (n+1), (Nat.stirlingSecond n k:ℝ)*x^k
+
+private noncomputable def factorialTerm (k j : ℕ) : ℝ :=
+  ((j.choose k:ℝ)*k.factorial)*(exp 1)^j / j.factorial
+
+private theorem factorial_sum (k : ℕ) :
+    HasSum (factorialTerm k) ((exp 1)^k*exp (exp 1)) := by
+  let c := exp 1
+  have h (j : ℕ) : factorialTerm k (j+k) = c^k*(c^j/j.factorial) := by
+    have hfac : ((j+k).choose k:ℝ)*k.factorial*j.factorial = (j+k).factorial := by
+      exact_mod_cast (by simpa using (Nat.choose_mul_factorial_mul_factorial (n:=j+k) (k:=k) (by omega)))
+    simp only [factorialTerm,pow_add,c]
+    field_simp
+    rw [←hfac]
+  have he : HasSum (fun j : ℕ => c^j/j.factorial) (exp c) := by
+    have hc := (Real.summable_pow_div_factorial c).hasSum
+    rwa [Real.exp_eq_exp_ℝ, NormedSpace.exp_eq_tsum_div]
+  have htail : HasSum (fun j : ℕ => factorialTerm k (j+k)) (c^k*exp c) := by
+    simpa only [h] using he.mul_left (c^k)
+  have hs := (summable_nat_add_iff k).mp htail.summable
+  have hzero : ∑ j∈range k, factorialTerm k j = 0 := by
+    apply Finset.sum_eq_zero
+    intro j hj
+    simp [factorialTerm,Nat.choose_eq_zero_of_lt (mem_range.mp hj)]
+  have hh := hs.sum_add_tsum_nat_add k
+  rw [hzero, zero_add,htail.tsum_eq] at hh
+  have hs' := hs.hasSum
+  rw [←hh] at hs'
+  exact hs'
+
+theorem dobinski (n : ℕ) : poissonMoment n = exp (exp 1)*touchard n (exp 1) := by
+  let s (k j : ℕ) := (Nat.stirlingSecond n k:ℝ)*factorialTerm k j
+  have h (j : ℕ) : poissonTerm n j = ∑ k∈range (n+1), s k j := by
+    rw [poissonTerm,powers_from_stirling,Finset.sum_mul,Finset.sum_div]
+    apply Finset.sum_congr rfl
+    intro k _
+    dsimp [s,factorialTerm]
+    ring
+  have hs (k : ℕ) : Summable (s k) := (factorial_sum k).summable.mul_left _
+  unfold poissonMoment
+  simp only [h]
+  rw [Summable.tsum_finsetSum (fun k _ => hs k), touchard, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro k _
+  simp only [s,tsum_mul_left,(factorial_sum k).tsum_eq]
+  ring
+
+private theorem moment_to_half (n : ℕ) :
+    touchardMoment (n+1) = halfMoment n / sqrt (2*Real.pi) := by
+  unfold touchardMoment halfMoment
+  rw [←tsum_div_const]
+  congr 1
+  funext j
+  cases j with
+  | zero => simp [poissonTerm]
+  | succ j =>
+    have hj : 0 < ((j+1:ℕ):ℝ) := by positivity
+    have h := Real.sq_sqrt hj.le
+    rw [show (2:ℝ)*((j+1:ℕ):ℝ)*Real.pi = (2*Real.pi)*((j+1:ℕ):ℝ) by ring,
+      Real.sqrt_mul (by positivity),pow_succ,poissonTerm]
+    field_simp
+    nlinarith [congrArg (fun x : ℝ => (((j+1:ℕ):ℝ)^n*(exp 1)^(j+1))*x) h]
+
+/-- A precise multiplicative equivalent, evaluated by two finite polynomials.
+No permutation counts or asymptotic hypotheses occur on the right. -/
+theorem avoidance_touchard_polynomials :
+    Tendsto (fun n : ℕ => (avoidanceCount (n+2):ℝ) /
+      sqrt (touchard n (exp 1)*touchard (n+1) (exp 1))) atTop
+      (𝓝 (exp (exp 1-2)/sqrt (2*Real.pi))) := by
+  have ha := avoidance_touchard_equivalent.comp (tendsto_add_atTop_nat 1)
+  have h := (ha.mul half_moment_equivalent).mul_const (exp (exp 1)/sqrt (2*Real.pi))
+  have hc : exp (-2)*1*(exp (exp 1)/sqrt (2*Real.pi)) = exp (exp 1-2)/sqrt (2*Real.pi) := by
+    rw [mul_one,←mul_div_assoc,←exp_add]
+    congr 2
+    ring
+  rw [hc] at h
+  apply h.congr'
+  apply Eventually.of_forall
+  intro n
+  change (avoidanceCount (n+2):ℝ)/touchardMoment (n+1) *
+    (halfMoment n/sqrt (poissonMoment n*poissonMoment (n+1))) * _ = _
+  have hh : 0 < halfMoment n := by
+    have ht : 0 < sqrt ((1:ℕ):ℝ)*poissonTerm n 1 := by unfold poissonTerm; positivity
+    exact ht.trans_le ((half_summable n).le_tsum 1 (fun j _ => mul_nonneg (sqrt_nonneg _) (poisson_nonneg _ _)))
+  have he := exp_pos (exp 1)
+  have hr : sqrt (poissonMoment n*poissonMoment (n+1)) =
+      exp (exp 1)*sqrt (touchard n (exp 1)*touchard (n+1) (exp 1)) := by
+    rw [dobinski n,dobinski (n+1),
+      show exp (exp 1)*touchard n (exp 1)*(exp (exp 1)*touchard (n+1) (exp 1)) =
+        (exp (exp 1))^2*(touchard n (exp 1)*touchard (n+1) (exp 1)) by ring,
+      sqrt_mul (sq_nonneg _),sqrt_sq he.le]
+  rw [moment_to_half,hr]
+  have hs : 0 < sqrt (2*Real.pi) := by positivity
+  field_simp
+
+end PoweredCatalanSeries
+
 #print axioms PoweredCatalanSeries.avoidance_generating_function
 #print axioms PoweredCatalanSeries.product_series_factors
 #print axioms PoweredCatalanSeries.Q_one_moment
@@ -2660,3 +3438,11 @@ end PoweredCatalanSeries
 #print axioms PoweredCatalanSeries.stirling_weight_limit
 #print axioms PoweredCatalanSeries.successive_Q_growth
 #print axioms PoweredCatalanSeries.denominator_negligible
+#print axioms PoweredCatalanSeries.four_step_growth
+#print axioms PoweredCatalanSeries.avoidance_moment_equivalent
+#print axioms PoweredCatalanSeries.touchard_moment_limit
+#print axioms PoweredCatalanSeries.avoidance_touchard_equivalent
+#print axioms PoweredCatalanSeries.poisson_variance_bound
+#print axioms PoweredCatalanSeries.half_moment_equivalent
+#print axioms PoweredCatalanSeries.dobinski
+#print axioms PoweredCatalanSeries.avoidance_touchard_polynomials

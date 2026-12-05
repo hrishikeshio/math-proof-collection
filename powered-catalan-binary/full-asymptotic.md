@@ -105,8 +105,24 @@ by (6), \(S_{n-1}/S_n\sim1/h_n\), and \(h_{n-1}/h_n\to1\). Substitution of (5) p
 
 The [direct peak-counting argument](logarithmic-asymptotic.md) gives the scale \(\log T_n(e)\) independently from the same walk rule. The formal quotient (2) determines the multiplicative correction.
 
+## A finite-polynomial equivalent
+
+With \(T_m(x)=\sum_{k=0}^m {m\brace k}x^k\), the same result has the form
+
+\[
+ a_{n+2}\sim \frac{e^{e-2}}{\sqrt{2\pi}}\sqrt{T_n(e)T_{n+1}(e)}.
+\]
+
+Both factors on the right are classical polynomials given by finite sums. To obtain this formula directly, set \(M_n=\sum_{j\ge0}j^n e^j/j!=e^e T_n(e)\) and give the integer \(j\) probability proportional to \(j^n e^j/j!\). Its mean \(m_n=M_{n+1}/M_n\) tends to infinity. Its variance is at most its mean. Indeed, writing \(w_j=j^n e^j/j!\), the inequality \(w_i(j+1)w_{j+1}\le (i+1)w_{i+1}w_j\) for \(i\le j\) follows from \(i(j+1)\le(i+1)j\). Multiplying the difference by \(j-i\) and summing over both indices gives \(M_nM_{n+2}-M_{n+1}^2\le M_nM_{n+1}\).
+
+Since \((\sqrt j-\sqrt{m_n})^2\le(j-m_n)^2/m_n\), the mean square of the left-hand difference is at most one. Expanding it yields \(0\le1-\mathbb E[\sqrt j]/\sqrt{m_n}\le1/(2m_n)\). Thus the sum \(\sum_j\sqrt j\,w_j\) is asymptotic to \(\sqrt{M_nM_{n+1}}\). Applying the Stirling weight estimate (4) and the coefficient division to \(a_{n+2}\) gives the formula above. [Dobiński sum and finite Touchard formula, Paris, equations (1.1) and (1.3)](https://arxiv.org/pdf/1606.07883#page=1)
+
+R. B. Paris independently evaluated the large-degree asymptotic of the positive-argument Touchard polynomials. With \(x=e\), his Theorem 1 gives the ordinary-moment estimate in (5). At index \(t\), put \(w=W(t/e)\), \(h=t/w\). For the leading exponent \(h+t(\log h-1)\), differentiation gives \(\log h\), since \(h'=1/(1+w)\). Consequently \(T_{n-i}(e)/T_n(e)\sim h_n^{-i}\) for each fixed \(i\), by comparing the leading terms at the two indices. Using \(i=1,2\) in the finite-polynomial formula recovers (1), including its leading constant. [Paris, Theorem 1 and its account of the earlier leading term](https://arxiv.org/pdf/1606.07883#page=8)
+
 ## Prior work checked
 
 Elizalde's Proposition 6.1 supplies upper and lower coefficient bounds and his Section 7 asks for the precise asymptotic. Callan supplies the production recurrence used above. Sergei N. Gladkovskii recorded a continued fraction in OEIS in 2012. The official OEIS data, revision 104 of August 12, 2026, contains that continued fraction and no conjectural asymptotic formula. [Elizalde](https://arxiv.org/pdf/math/0505254) · [Callan](https://arxiv.org/pdf/1008.2375) · [Official OEIS entry source](https://github.com/oeis/oeisdata/blob/main/seq/A113/A113227.seq)
 
 Beaton, Bouvel, Guerrini and Rinaldi developed enumerative models for the sequence. Cervetti gave a generating tree and discussed the generating function, and Frosini, Guerrini and Rinaldi subsequently studied an underdiagonal-path model. A search under the sequence number, the permutation and inversion-sequence descriptions, and the terms Bessel, Touchard and Lambert did not locate an earlier multiplicative equivalent. This is a literature-search finding, and the prior methods above retain their original attribution. [Beaton et al.](https://arxiv.org/abs/1808.04114) · [Cervetti](https://arxiv.org/abs/2103.00246) · [Frosini et al.](https://www.mdpi.com/2227-7390/13/3/517)
+
+Duchi, Guerrini and Rinaldi gave a generating tree and a direct bijection between these permutations and valley-marked Dyck paths. [Generating tree and bijection](https://www.irif.fr/~duchi/av-fi.pdf)
