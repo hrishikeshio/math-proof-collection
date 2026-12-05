@@ -17,7 +17,7 @@ Further verified statements in the namespace `SquareAvoids132` include the follo
 
 `SquareAvoids132.AllFamilies.unrestricted_count` gives the refined count for every positive size. For each possible length of the first block, it counts the short, periodic and long middle cases separately. Only the short case still sums over smaller permutations. It tests the relative order of two subwords of one permutation. The other cases contribute powers of two and counts of divisors satisfying explicit inequalities. The theorem `AllFamilies.coefficient_correct` proves the counts exhaust all possibilities without overlap. [Lean source](Enumeration.lean)
 
-`EqualBlocks.family_generating_function` verifies the Lambert-series contribution from the equal-block family. The manuscript also simplifies the short-middle sum and combines the terms into a single expression. That final simplification is still under formal verification. [Released counting formula](../../archer-bourne-chains/unrestricted-square-enumeration.md)
+`SquareAvoids132.PowerAssembly.unrestricted_generating_function` proves the generating function for the actual nonempty permutations. It combines the four classified families, the Lambert series that counts the equal-block choices, and a separate series whose coefficients count shorter permutations satisfying explicit order tests. The manuscript gives a further rational expression for that last series. Checking that final simplification is still in progress. [Released counting formula](../../archer-bourne-chains/unrestricted-square-enumeration.md)
 
 ## Reproduce
 

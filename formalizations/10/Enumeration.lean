@@ -6700,4 +6700,452 @@ end AllFamilies
 #print axioms AllFamilies.coefficient_correct
 #print axioms AllFamilies.unrestricted_count
 
+namespace PowerAssembly
+open PowerSeries AllFamilies
+
+private abbrev Diag (n : ℕ) := ↥(Finset.antidiagonal n)
+
+private abbrev DoubleDiag (n : ℕ) (P : ℕ×ℕ → Prop) [DecidablePred P] :=
+  Σ v : Diag n, ↥((Finset.antidiagonal v.val.2).filter P)
+
+private theorem double_sum (n : ℕ) (P : ℕ×ℕ → Prop) [DecidablePred P] (f : ℕ×ℕ → ℕ×ℕ → ℤ) :
+    (∑ z : DoubleDiag n P,f z.1.val z.2.val)=
+      ∑ v ∈ Finset.antidiagonal n, ∑ w ∈ Finset.antidiagonal v.2,if P w then f v w else 0 := by
+  rw [Fintype.sum_sigma]
+  simp only [Finset.sum_coe_sort,Finset.sum_filter]
+  exact Finset.sum_coe_sort (Finset.antidiagonal n)
+    (fun v => ∑ w ∈ Finset.antidiagonal v.2,if P w then f v w else 0)
+
+private abbrev PSource (n : ℕ) := Σ b : halfIndices n,periodicTags b.val.val (n+1-3*b.val.val)
+private abbrev LSource (n : ℕ) := Σ b : halfIndices n,longTags b.val.val (n+1-3*b.val.val)
+
+private theorem p_ext {x y : PSource n} (eqb : x.1.val.val=y.1.val.val)
+    (eqr : x.2.val.val.val=y.2.val.val.val) : x=y := by
+  obtain ⟨b,r⟩ := x
+  obtain ⟨c,t⟩ := y
+  have be : b=c := Subtype.ext (Fin.ext eqb)
+  subst c
+  have re : r=t := Subtype.ext (Subtype.ext (Fin.ext eqr))
+  subst t
+  rfl
+
+private theorem l_ext {x y : LSource n} (eqb : x.1.val.val=y.1.val.val)
+    (eqq : x.2.val.val=y.2.val.val) : x=y := by
+  obtain ⟨b,q⟩ := x
+  obtain ⟨c,t⟩ := y
+  have be : b=c := Subtype.ext (Fin.ext eqb)
+  subst c
+  have qe : q=t := Subtype.ext (Fin.ext eqq)
+  subst t
+  rfl
+
+private theorem d_ext {n : ℕ} {P : ℕ×ℕ → Prop} [DecidablePred P] {x y : DoubleDiag n P}
+    (eqv : x.1.val=y.1.val) (eqw : x.2.val=y.2.val) : x=y := by
+  obtain ⟨a,b⟩ := x
+  obtain ⟨c,d⟩ := y
+  have ac : a=c := Subtype.ext eqv
+  subst c
+  have bd : b=d := Subtype.ext eqw
+  subst d
+  rfl
+
+private abbrev PeriodTest (w : ℕ×ℕ) := 4 ∣ w.1 ∧ 5 ∣ w.2
+
+private def periodicIndex (p : PSource n) : DoubleDiag (n+1-4) PeriodTest := by
+  let b := p.1.val.val
+  let r := p.2.val.val.val
+  let j := b-r-1
+  let s := n+1-(4*b+r)
+  have rb : r<b := p.2.val.val.isLt
+  have short : 3*b<n+1 := p.1.property.2
+  have extra : b≤n+1-3*b-r := p.2.property
+  let v : Diag (n+1-4) := ⟨⟨s,4*j+5*r⟩,Finset.mem_antidiagonal.mpr (by
+    change s+(4*j+5*r)=n+1-4;dsimp [j,s];omega)⟩
+  refine ⟨v,⟨⟨4*j,5*r⟩,Finset.mem_filter.mpr ⟨Finset.mem_antidiagonal.mpr rfl,?_,?_⟩⟩⟩
+  · exact dvd_mul_right _ _
+  · exact dvd_mul_right _ _
+
+private theorem periodicIndex_bij {n : ℕ} (bound : 4≤n+1) : Function.Bijective (@periodicIndex n) := by
+  constructor
+  · intro x y eq
+    have j := congrArg (fun z : DoubleDiag (n+1-4) PeriodTest => z.2.val.1) eq
+    have r := congrArg (fun z : DoubleDiag (n+1-4) PeriodTest => z.2.val.2) eq
+    change 4*(x.1.val.val-x.2.val.val.val-1)=4*(y.1.val.val-y.2.val.val.val-1) at j
+    change 5*x.2.val.val.val=5*y.2.val.val.val at r
+    have rx := x.2.val.val.isLt
+    have ry := y.2.val.val.isLt
+    exact p_ext (by omega) (by omega)
+  · rintro ⟨⟨⟨s,t⟩,v⟩,⟨⟨a,c⟩,w⟩⟩
+    obtain ⟨mem,divA,divC⟩ := Finset.mem_filter.mp w
+    obtain ⟨j,eqj⟩ : 4 ∣ a := divA
+    obtain ⟨r,eqr⟩ : 5 ∣ c := divC
+    have total : s+t=n+1-4 := Finset.mem_antidiagonal.mp v
+    have atoms : a+c=t := Finset.mem_antidiagonal.mp mem
+    let b := r+j+1
+    have bs : 3*b<n+1 := by dsimp [b];omega
+    have rb : r<b := by dsimp [b];omega
+    have more : b≤n+1-3*b-r := by dsimp [b];omega
+    let half : halfIndices n := ⟨⟨b,by omega⟩,by change 0<b;omega,by change 3*b<n+1;omega⟩
+    let add : periodicTags b (n+1-3*b) := ⟨⟨⟨r,rb⟩,by change r≤n+1-3*b;omega⟩,more⟩
+    refine ⟨⟨half,add⟩,d_ext ?_ ?_⟩
+    · apply Prod.ext
+      · change n+1-(4*b+r)=s
+        dsimp [b];omega
+      · change 4*(b-r-1)+5*r=t
+        dsimp [b];omega
+    · apply Prod.ext
+      · change 4*(b-r-1)=a
+        dsimp [b];omega
+      · exact eqr.symm
+
+private theorem periodic_coeff (n : ℕ) : coeff (n+1) Periodic.series =
+    ∑ z : PSource n,(2:ℤ)^(z.1.val.val-z.2.val.val.val-1) := by
+  classical
+  by_cases bound : 4≤n+1
+  · let f (_v w : ℕ×ℕ) : ℤ := 2^(w.1/4)
+    have values : (∑ v ∈ Finset.antidiagonal (n+1-4),∑ w ∈ Finset.antidiagonal v.2,
+        if PeriodTest w then f v w else 0)=coeff (n+1) Periodic.series := by
+      rw [Periodic.series,coeff_mk,if_pos bound]
+      apply Finset.sum_congr rfl
+      intro v _
+      apply Finset.sum_congr rfl
+      intro w _
+      by_cases yes : PeriodTest w
+      · rw [if_pos yes,if_pos yes]
+        dsimp only
+        rw [(Periodic.reindex_size (w.1/4) (w.2/5) v.1).2]
+        simp [f]
+      · rw [if_neg yes,if_neg yes]
+    have weighted : (∑ z : DoubleDiag (n+1-4) PeriodTest,f z.1.val z.2.val)=
+        coeff (n+1) Periodic.series := (double_sum _ _ f).trans values
+    have sum := Fintype.sum_equiv (Equiv.ofBijective periodicIndex (periodicIndex_bij bound))
+      (fun z : PSource n => (2:ℤ)^(z.1.val.val-z.2.val.val.val-1))
+      (fun z : DoubleDiag (n+1-4) PeriodTest => f z.1.val z.2.val) (by
+        intro z
+        change (2:ℤ)^_ = 2^((4*(z.1.val.val-z.2.val.val.val-1))/4)
+        rw [Nat.mul_div_cancel_left _ (by decide : 0<4)])
+    exact weighted.symm.trans sum.symm
+  · rw [Periodic.series,coeff_mk,if_neg bound]
+    symm
+    apply Finset.sum_eq_zero
+    intro z _
+    have bpos := z.1.property.1
+    have room := z.1.property.2
+    have extra := z.2.property
+    omega
+
+private abbrev LongTest (w : ℕ×ℕ) := 4 ∣ w.1
+
+private def simpleIndex (p : LSource n) : DoubleDiag (n+1-5) LongTest := by
+  let b := p.1.val.val
+  let q := p.2.val.val
+  let s := q-b
+  let e := n+1-3*b-(q+1)
+  have bp : 0<b := p.1.property.1
+  have room : 3*b<n+1 := p.1.property.2
+  have bq : b≤q := p.2.property
+  have qn : q<n+1-3*b := p.2.val.isLt
+  let v : Diag (n+1-5) := ⟨⟨s,4*(b-1)+e⟩,Finset.mem_antidiagonal.mpr (by
+    change s+(4*(b-1)+e)=n+1-5;dsimp [s,e];omega)⟩
+  exact ⟨v,⟨⟨4*(b-1),e⟩,Finset.mem_filter.mpr ⟨Finset.mem_antidiagonal.mpr rfl,dvd_mul_right _ _⟩⟩⟩
+
+private theorem simpleIndex_bij {n : ℕ} (bound : 5≤n+1) : Function.Bijective (@simpleIndex n) := by
+  constructor
+  · intro x y eq
+    have w := congrArg (fun z : DoubleDiag (n+1-5) LongTest => z.2.val.1) eq
+    have v := congrArg (fun z : DoubleDiag (n+1-5) LongTest => z.1.val.1) eq
+    change 4*(x.1.val.val-1)=4*(y.1.val.val-1) at w
+    change x.2.val.val-x.1.val.val=y.2.val.val-y.1.val.val at v
+    have bx := x.1.property.1;have byy := y.1.property.1
+    have qx := x.2.property;have qy := y.2.property
+    exact l_ext (by omega) (by omega)
+  · rintro ⟨⟨⟨s,t⟩,v⟩,⟨⟨a,e⟩,w⟩⟩
+    obtain ⟨mem,divA⟩ := Finset.mem_filter.mp w
+    obtain ⟨j,eqj⟩ : 4 ∣ a := divA
+    have total : s+t=n+1-5 := Finset.mem_antidiagonal.mp v
+    have atoms : a+e=t := Finset.mem_antidiagonal.mp mem
+    let b := j+1
+    let q := b+s
+    have bq : b≤q := by dsimp [q];omega
+    have qn : q<n+1-3*b := by dsimp [q,b];omega
+    let half : halfIndices n := ⟨⟨b,by omega⟩,by change 0<b;dsimp [b];omega,by change 3*b<n+1;omega⟩
+    let index : longTags b (n+1-3*b) := ⟨⟨q,qn⟩,bq⟩
+    refine ⟨⟨half,index⟩,d_ext ?_ ?_⟩
+    · apply Prod.ext
+      · change q-b=s
+        dsimp [q];omega
+      · change 4*(b-1)+(n+1-3*b-(q+1))=t
+        dsimp [q,b];omega
+    · apply Prod.ext
+      · change 4*(b-1)=a
+        dsimp [b];omega
+      · change n+1-3*b-(q+1)=e
+        dsimp [q,b];omega
+
+private theorem simple_coeff (n : ℕ) : coeff (n+1) SimpleHead.familySeries =
+    ∑ z : LSource n,(2:ℤ)^(z.1.val.val-1) := by
+  classical
+  by_cases bound : 5≤n+1
+  · let f (_v w : ℕ×ℕ) : ℤ := 2^(w.1/4)
+    have values : (∑ v ∈ Finset.antidiagonal (n+1-5),∑ w ∈ Finset.antidiagonal v.2,
+        if LongTest w then f v w else 0)=coeff (n+1) SimpleHead.familySeries := by
+      rw [SimpleHead.familySeries,coeff_mk,if_pos bound]
+      apply Finset.sum_congr rfl
+      intro v _
+      apply Finset.sum_congr rfl
+      intro w _
+      by_cases yes : LongTest w
+      · rw [if_pos yes,if_pos yes,SimpleHead.family_count (Nat.succ_pos _)]
+        simp [f]
+      · rw [if_neg yes,if_neg yes]
+    have weighted : (∑ z : DoubleDiag (n+1-5) LongTest,f z.1.val z.2.val)=
+        coeff (n+1) SimpleHead.familySeries := (double_sum _ _ f).trans values
+    have sum := Fintype.sum_equiv (Equiv.ofBijective simpleIndex (simpleIndex_bij bound))
+      (fun z : LSource n => (2:ℤ)^(z.1.val.val-1))
+      (fun z : DoubleDiag (n+1-5) LongTest => f z.1.val z.2.val) (by
+        intro z
+        change (2:ℤ)^_ = 2^((4*(z.1.val.val-1))/4)
+        rw [Nat.mul_div_cancel_left _ (by decide : 0<4)])
+    exact weighted.symm.trans sum.symm
+  · rw [SimpleHead.familySeries,coeff_mk,if_neg bound]
+    symm
+    apply Finset.sum_eq_zero
+    intro z _
+    have bpos := z.1.property.1
+    have room := z.1.property.2
+    have long := z.2.property
+    have enough := z.2.val.isLt
+    omega
+
+private abbrev DivTest (s d j : ℕ) :=
+  2*(j+1)+3*(d+1)≤s ∧ d+1 ∣ s-(2*(j+1)+3*(d+1))
+
+private abbrev ESource (n : ℕ) :=
+  Σ p : LSource n, ↥(EqualBlocks.widths p.1.val.val (p.2.val.val+1))
+
+private abbrev ETarget (N : ℕ) :=
+  Σ v : Diag N, Σ d : Fin v.val.1, ↥((Finset.range d.val).filter (DivTest v.val.1 d.val))
+
+private theorem e_source_ext {x y : ESource n} (eb : x.1.1.val.val=y.1.1.val.val)
+    (eq : x.1.2.val.val=y.1.2.val.val) (eB : x.2.val=y.2.val) : x=y := by
+  obtain ⟨p,B⟩ := x
+  obtain ⟨q,C⟩ := y
+  have pq : p=q := l_ext eb eq
+  subst q
+  have BC : B=C := Subtype.ext eB
+  subst C
+  rfl
+
+private theorem e_target_ext {x y : ETarget N} (es : x.1.val=y.1.val)
+    (eB : x.2.1.val=y.2.1.val) (eb : x.2.2.val=y.2.2.val) : x=y := by
+  obtain ⟨p,B,b⟩ := x
+  obtain ⟨q,C,c⟩ := y
+  have pq : p=q := Subtype.ext es
+  subst q
+  have BC : B=C := Fin.ext eB
+  subst C
+  have bc : b=c := Subtype.ext eb
+  subst c
+  rfl
+
+private def equalIndex (x : ESource n) : ETarget (n+1) := by
+  let b := x.1.1.val.val
+  let q := x.1.2.val.val
+  let B := x.2.val
+  let s := 3*b+q+1
+  have bp : 0<b := x.1.1.property.1
+  have room : 3*b<n+1 := x.1.1.property.2
+  have qn : q<n+1-3*b := x.1.2.val.isLt
+  have width : B ∈ EqualBlocks.widths b (q+1) := x.2.property
+  simp only [EqualBlocks.widths,Finset.mem_filter,Finset.mem_Ioc] at width
+  have bB := width.1.1
+  have minB := width.2.1
+  have divB := width.2.2
+  have pos : 0<B := by omega
+  let v : Diag (n+1) := ⟨⟨s,n+1-s⟩,Finset.mem_antidiagonal.mpr (by
+    change s+(n+1-s)=n+1;dsimp [s];omega)⟩
+  let d : Fin s := ⟨B-1,by dsimp [s];omega⟩
+  refine ⟨v,d,⟨b-1,Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by change b-1<B-1;omega),?_⟩⟩⟩
+  change 2*(b-1+1)+3*(B-1+1)≤s ∧ B-1+1 ∣ s-(2*(b-1+1)+3*(B-1+1))
+  rw [show b-1+1=b by omega,show B-1+1=B by omega]
+  refine ⟨by dsimp [s];omega,?_⟩
+  rw [show s-(2*b+3*B)=(q+1+b)-3*B by dsimp [s];omega]
+  exact Nat.dvd_sub divB (dvd_mul_left B 3)
+
+private theorem equalIndex_bij (n : ℕ) : Function.Bijective (@equalIndex n) := by
+  constructor
+  · intro x y eq
+    have b := congrArg (fun z : ETarget (n+1) => z.2.2.val) eq
+    have B := congrArg (fun z : ETarget (n+1) => z.2.1.val) eq
+    have s := congrArg (fun z : ETarget (n+1) => z.1.val.1) eq
+    change x.1.1.val.val-1=y.1.1.val.val-1 at b
+    change x.2.val-1=y.2.val-1 at B
+    change 3*x.1.1.val.val+x.1.2.val.val+1=3*y.1.1.val.val+y.1.2.val.val+1 at s
+    have bx := x.1.1.property.1;have byy := y.1.1.property.1
+    have wx := x.2.property;have wy := y.2.property
+    simp only [EqualBlocks.widths,Finset.mem_filter,Finset.mem_Ioc] at wx wy
+    exact e_source_ext (by omega) (by omega) (by omega)
+  · rintro ⟨⟨⟨s,t⟩,total⟩,⟨d,hd⟩,⟨j,mem⟩⟩
+    have st : s+t=n+1 := Finset.mem_antidiagonal.mp total
+    obtain ⟨inj,lc,div⟩ := Finset.mem_filter.mp mem
+    have jd : j<d := Finset.mem_range.mp inj
+    let b := j+1
+    let B := d+1
+    let q := s-3*b-1
+    change 2*b+3*B≤s at lc
+    change B ∣ s-(2*b+3*B) at div
+    have bg : b<B := by dsimp [b,B];omega
+    have bp : 0<b := Nat.succ_pos _
+    have qid : 3*b+q+1=s := by dsimp [q];omega
+    have room : 3*b<n+1 := by omega
+    have qn : q<n+1-3*b := by omega
+    let index : halfIndices n := ⟨⟨b,by omega⟩,bp,room⟩
+    let head : longTags b (n+1-3*b) := ⟨⟨q,qn⟩,by change b≤q;omega⟩
+    have width : B ∈ EqualBlocks.widths b (q+1) := by
+      simp only [EqualBlocks.widths,Finset.mem_filter,Finset.mem_Ioc]
+      refine ⟨⟨bg,by omega⟩,by omega,?_⟩
+      have plus := dvd_add div (dvd_mul_left B 3)
+      rwa [show s-(2*b+3*B)+3*B=q+1+b by omega] at plus
+    refine ⟨⟨⟨index,head⟩,⟨B,width⟩⟩,e_target_ext ?_ ?_ ?_⟩
+    · apply Prod.ext
+      · exact qid
+      · change n+1-(3*b+q+1)=t
+        omega
+    · change B-1=d
+      simp [B]
+    · change b-1=j
+      simp [b]
+
+private theorem equal_coeff (n : ℕ) : coeff (n+1) EqualBlocks.familySeries =
+    ∑ z : LSource n,((EqualBlocks.widths z.1.val.val (z.2.val.val+1)).card : ℤ) := by
+  classical
+  have h : (∑ z : ETarget (n+1),(1:ℤ))=coeff (n+1) EqualBlocks.familySeries := by
+    rw [EqualBlocks.familySeries,coeff_mk,Fintype.sum_sigma]
+    simp only [Fintype.sum_sigma,EqualBlocks.atParameters_one (Nat.succ_pos _),Nat.cast_one,Nat.add_sub_cancel]
+    let f (v : ℕ×ℕ) (d : ℕ) := ∑ j ∈ Finset.range d,if DivTest v.1 d j then (1:ℤ) else 0
+    let g (v : ℕ×ℕ) := ∑ d ∈ Finset.range v.1,f v d
+    trans ∑ z : Diag (n+1),g z.val
+    · apply Finset.sum_congr rfl
+      intro v _
+      rw [show g v.val=∑ d : Fin v.val.1,f v.val d.val from (Fin.sum_univ_eq_sum_range _ _).symm]
+      apply Finset.sum_congr rfl
+      intro d _
+      have sub := Finset.sum_coe_sort ((Finset.range d.val).filter (DivTest v.val.1 d.val)) (fun _ => (1:ℤ))
+      simpa only [Finset.sum_filter,f] using sub
+    · exact Finset.sum_coe_sort (Finset.antidiagonal (n+1)) g
+  have changeIndex := Fintype.sum_equiv (Equiv.ofBijective equalIndex (equalIndex_bij n))
+    (fun _ : ESource n => (1:ℤ)) (fun _ : ETarget (n+1) => 1) (fun _ => rfl)
+  rw [←h,←changeIndex,Fintype.sum_sigma]
+  simp
+
+private theorem empty_middle (b : ℕ) : Nat.card (Middle.CountedOrders (Nat.zero_le b) 0) = 2^(b-1) := by
+  let e : Middle.CountedOrders (Nat.zero_le b) 0 ≃ {p : Equiv.Perm (Fin b) // Layered p} :=
+    Equiv.subtypeEquivRight (fun p => by
+      constructor
+      · rintro ⟨⟨avoid,pref,_⟩,_⟩
+        exact ⟨avoid,fun _ _ k ij jk => pref _ _ k ij jk (by simp)⟩
+      · rintro ⟨avoid,layer⟩
+        refine ⟨⟨avoid,fun i j k ij jk _ => layer i j k ij jk,fun i => Fin.elim0 i⟩,?_,?_⟩
+        · intro _ _ k _ _ impossible
+          omega
+        · intro i impossible
+          omega)
+  exact (Nat.card_congr e).trans (Layers.layered_card b)
+
+/-- The short cores s(b,u,r), indexed by total deck size. The separate
+boundary has u=r=0 and size 3b; its terminal order is layered. -/
+noncomputable def shortSeries : PowerSeries ℤ := PowerSeries.mk fun N =>
+  match N with
+  | 0 => 0
+  | n+1 =>
+    (∑ b : halfIndices n,∑ r : shortTags b.val.val (n+1-3*b.val.val),
+      (Nat.card (Middle.CountedOrders r.property.le r.val.val.val) : ℤ))+
+    if 3 ∣ n+1 then (Nat.card (Middle.CountedOrders (Nat.zero_le ((n+1)/3)) 0) : ℤ) else 0
+
+private theorem high_correction (n : ℕ) :
+    (2:ℤ)^((n+1)/3)=(2:ℤ)^(n/3)+
+    (if 3 ∣ n+1 then (Nat.card (Middle.CountedOrders (Nat.zero_le ((n+1)/3)) 0) : ℤ) else 0) := by
+  by_cases dvd : 3 ∣ n+1
+  · obtain ⟨k,h⟩ := dvd
+    rw [if_pos (show 3 ∣ n+1 from ⟨k,h⟩),empty_middle]
+    have pos : 0<k := by omega
+    obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero pos.ne'
+    rw [show n/3=j by omega,show (n+1)/3=j+1 by omega]
+    push_cast
+    simp [pow_succ,mul_two]
+  · rw [if_neg dvd,add_zero]
+    have hn := Nat.dvd_iff_mod_eq_zero.not.mp dvd
+    rw [show (n+1)/3=n/3 by omega]
+
+/-- Every indecomposable actual permutation contributes to exactly one
+of the five series in the manuscript's generating function. -/
+theorem head_partition : headSeries = strictHighSeries+shortSeries+Periodic.series+
+    SimpleHead.familySeries+EqualBlocks.familySeries := by
+  apply PowerSeries.ext
+  intro N
+  cases N with
+  | zero => simp [headSeries,strictHighSeries,shortSeries,Periodic.series,SimpleHead.familySeries,
+      EqualBlocks.familySeries]
+  | succ n =>
+    simp only [map_add,headSeries,strictHighSeries,shortSeries,coeff_mk,AllFamilies.head_count,
+      AllFamilies.headCount,AllFamilies.coefficient,strict_high_count,periodic_coeff,simple_coeff,equal_coeff]
+    simp only [Nat.cast_add,Nat.cast_sum,Nat.cast_pow,Nat.cast_ofNat,Finset.sum_add_distrib,Fintype.sum_sigma]
+    rw [high_correction]
+    ring
+
+/-- The geometric factor 1/(1-aX^d), with integer coefficients. -/
+noncomputable def geometric (d : ℕ) (a : ℤ) : PowerSeries ℤ := Periodic.progression d a
+
+theorem geometric_identity {d : ℕ} (hd : 0<d) (a : ℤ) :
+    (1-PowerSeries.C a*PowerSeries.X^d)*geometric d a=1 := Periodic.progression_identity hd a
+
+private theorem solve_factor {a i F v : PowerSeries ℤ} (unit : a*i=1) (eq : a*F=v) : F=i*v := by
+  calc
+    F=1*F := (one_mul _).symm
+    _=(a*i)*F := by rw [unit]
+    _=i*(a*F) := by ring
+    _=i*v := by rw [eq]
+
+private theorem products {a b i j : PowerSeries ℤ} (one : a*i=1) (two : b*j=1) : (a*b)*(i*j)=1 := by
+  rw [mul_mul_mul_comm,one,two,one_mul]
+
+/-- Generating function of permutations avoiding classical 312 whose square
+avoids classical 132, with the empty deck omitted. The four rational
+terms and the single ordinary Lambert series are evaluated explicitly.
+The remaining short-core series counts shorter permutations with the
+two local subword conditions of Middle.CountedOrders. -/
+theorem unrestricted_generating_function :
+    let x : PowerSeries ℤ := PowerSeries.X
+    nonemptySeries=(1-x)*geometric 1 2*(
+      x*(1-x^3)*geometric 1 1*geometric 3 2+shortSeries+
+      x^4*geometric 1 1*geometric 4 2*geometric 5 1+
+      x^5*(geometric 1 1)^2*geometric 4 2+
+      geometric 1 1*(x*geometric 1 1+x^2*geometric 2 1-EqualBlocks.lambert+
+      geometric 2 1*(x^3*geometric 3 1+x^4*geometric 4 1))) := by
+  let x : PowerSeries ℤ := PowerSeries.X
+  have g (j : ℕ) (jp : 0<j) : (1-x^j)*geometric j 1=1 := by simpa [x] using geometric_identity jp 1
+  have two (j : ℕ) (jp : 0<j) : (1-2*x^j)*geometric j 2=1 := by simpa [x] using geometric_identity jp 2
+  have g1 : (1-x)*geometric 1 1=1 := by simpa using g 1 (by decide)
+  have g12 : (1-2*x)*geometric 1 2=1 := by simpa using two 1 (by decide)
+  have high := solve_factor (products g1 (two 3 (by decide))) strict_high_generating_function
+  have periodic := solve_factor (products (products g1 (two 4 (by decide))) (g 5 (by decide))) Periodic.generating_function
+  have square : (1-x)^2*(geometric 1 1)^2=1 := by simpa [pow_two] using products g1 g1
+  have simple := solve_factor (products square (two 4 (by decide))) SimpleHead.family_generating_function
+  have blocks := solve_factor (products g1 (g 2 (by decide))) EqualBlocks.family_generating_function
+  have mult (j : ℕ) (jp : 0<j) : EqualBlocks.multiples j=geometric j 1*x^j :=
+    solve_factor (g j jp) (EqualBlocks.multiples_rational jp)
+  rw [mult 1 (by decide),mult 2 (by decide),mult 3 (by decide),mult 4 (by decide),pow_one] at blocks
+  have compressed : EqualBlocks.familySeries=geometric 1 1*
+      (x*geometric 1 1+x^2*geometric 2 1-EqualBlocks.lambert+
+       geometric 2 1*(x^3*geometric 3 1+x^4*geometric 4 1)) := by
+    rw [blocks]
+    linear_combination geometric 1 1*(x*geometric 1 1+x^2*geometric 2 1-EqualBlocks.lambert)*(g 2 (by decide))
+  dsimp only
+  rw [solve_factor g12 unrestricted_generating_function_from_heads,head_partition,high,periodic,simple,compressed]
+  change _=(1-x)*geometric 1 2*_
+  ring
+
+end PowerAssembly
+#print axioms PowerAssembly.head_partition
+#print axioms PowerAssembly.unrestricted_generating_function
 end SquareAvoids132
