@@ -8,4 +8,4 @@ The answer for fixed $x$ is $-\gamma-e^x E_1(x)$, where $E_1(x)=\int_x^\infty e^
 
 The formalization defines the finite sum and the exponential integral directly. It proves the needed Laguerre orthogonality by computing polynomial moments. The source question is covered by `TruncatedExponentialLimit.question_490122`, `large_parameter_all_orders`, `joint_limit`, and `proposed_iterated_limit_ne_zero`. The manuscript also studies oscillations at finite $n$, beyond these theorems. [Lean file](TruncatedExponentialLimit.lean)
 
-Use Lean 4.33.1 in the [pinned mathlib environment](https://github.com/leanprover-community/mathlib4/tree/0df444a360eaa60ab8c11dca51a86af692955474) and run `lake env lean --wfail /path/to/TruncatedExponentialLimit.lean`.
+Use Lean 4.33.1 in the [pinned mathlib environment](https://github.com/leanprover-community/mathlib4/tree/0df444a360eaa60ab8c11dca51a86af692955474) and run `lake env lean -DwarningAsError=true /path/to/TruncatedExponentialLimit.lean`.

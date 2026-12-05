@@ -17,7 +17,7 @@ Log likelihood ratios are a classical tool for natural exponential families. Pic
 In the pinned Lean 4.33.1 / Mathlib environment run
 
 ```sh
-lake env lean --wfail VonMises.lean
+lake env lean -DwarningAsError=true VonMises.lean
 ```
 
 The shared research workspace uses `formal-submissions/Check-Manuscript.ps1` and its CPU-affinity script. Both printed axiom reports contain only `propext`, `Classical.choice`, and `Quot.sound`.

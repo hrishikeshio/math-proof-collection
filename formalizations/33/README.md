@@ -34,4 +34,4 @@ lake --wfail build
 
 In this research workspace, apply the repository's CPU affinity before launching Lake. The local check uses the same pinned Mathlib through a Lake package override. The main theorems' axiom reports contain only `propext`, `Classical.choice`, and `Quot.sound`.
 
-A [single-file version](TreeOverlapCriterion.lean) is also available for the project proof checker. Run `lake env lean --wfail /path/to/TreeOverlapCriterion.lean` in the pinned mathlib environment.
+A [single-file version](TreeOverlapCriterion.lean) is also available for the project proof checker. Run `lake env lean -DwarningAsError=true /path/to/TreeOverlapCriterion.lean` in the pinned mathlib environment.

@@ -43,4 +43,4 @@ lake --wfail build
 In the shared Windows research workspace, apply the repository CPU-affinity script before launching Lake. The three printed axiom reports contain only `propext`, `Classical.choice`, and `Quot.sound`.
 
 
-A [single-file version](IntegerRatioCounterexample.lean) is also available for the project proof checker. Run `lake env lean --wfail /path/to/IntegerRatioCounterexample.lean` in the pinned mathlib environment.
+A [single-file version](IntegerRatioCounterexample.lean) is also available for the project proof checker. Run `lake env lean -DwarningAsError=true /path/to/IntegerRatioCounterexample.lean` in the pinned mathlib environment.

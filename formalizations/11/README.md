@@ -13,5 +13,5 @@ The Lean type is `Equiv.Perm (Fin n)`. The zero-based indices `i < j < k` are ar
 Use Lean 4.33.1 with [this mathlib revision](https://github.com/leanprover-community/mathlib4/tree/0df444a360eaa60ab8c11dca51a86af692955474). From the pinned mathlib environment, run the command below with the path to your downloaded file. The output includes the axiom reports.
 
 ```sh
-lake env lean --wfail /path/to/Enumeration.lean
+lake env lean -DwarningAsError=true /path/to/Enumeration.lean
 ```

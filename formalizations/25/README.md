@@ -10,4 +10,4 @@ The Lean proof works with arbitrary ordered planar edge vectors. It proves the s
 
 The final theorem is `PolygonalArc.sharp_area_ratio`. It states a least upper bound for the set of actual attainable ratios. The separate theorem `ratio_strict` excludes equality for every admissible polygon. The source question concerns this supremum. The additional monotonicity comparisons in the manuscript are outside these statements.
 
-Use Lean 4.33.1 with the [pinned mathlib revision](https://github.com/leanprover-community/mathlib4/tree/0df444a360eaa60ab8c11dca51a86af692955474) and run `lake env lean --wfail /path/to/PolygonalArc.lean`.
+Use Lean 4.33.1 with the [pinned mathlib revision](https://github.com/leanprover-community/mathlib4/tree/0df444a360eaa60ab8c11dca51a86af692955474) and run `lake env lean -DwarningAsError=true /path/to/PolygonalArc.lean`.
