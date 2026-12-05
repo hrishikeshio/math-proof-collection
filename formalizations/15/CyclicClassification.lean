@@ -28,7 +28,7 @@ the descents of another representative of the same conjugacy class. -/
 def rotationsClosed {k : ℕ} (p : Perm (Fin (k+1))) : Prop :=
   ∀ q, IsConj p q → ∃ t, IsConj p t ∧ ∀ i, next i∈cdes t ↔ i∈cdes q
 
-private theorem transfer {k : ℕ} (hk : 0 < k) {q t : Perm (Fin (k+1))}
+theorem transfer {k : ℕ} (hk : 0 < k) {q t : Perm (Fin (k+1))}
     (hh : ∀ i, next i∈cdes t ↔ i∈cdes q) {i : Fin (k+1)} (hi : q i < q (next i)) :
     t (next i) < t (next (next i)) := by
   have hn : ¬t (next (next i)) < t (next i) := by
@@ -36,7 +36,7 @@ private theorem transfer {k : ℕ} (hk : 0 < k) {q t : Perm (Fin (k+1))}
     exact hi.not_gt ((mem_cdes _ _).mp ((hh _).mp ((mem_cdes _ _).mpr he)))
   exact lt_of_le_of_ne (le_of_not_gt hn) (fun h => next_ne hk _ (t.injective h.symm))
 
-private theorem interval_rise {k a b : ℕ} (p : Perm (Fin (k+1)))
+theorem interval_rise {k a b : ℕ} (p : Perm (Fin (k+1)))
     (hs : ∀ i : Fin (k+1), a ≤ i.val → i.val+1 < b → i.val < k → p i < p (next i))
     (x y : Fin (k+1)) (hxy : x.val < y.val) (ha : a ≤ x.val) (hb : y.val < b) :
     p x < p y := by

@@ -9,4 +9,4 @@ rev = "v4.33.1"
 
 [[lean_lib]]
 name = "CyclicClassification"
-roots = ["CyclicDescents", "CycleCoordinates", "CyclicClassification"]
+roots = ["CyclicDescents", "CycleCoordinates", "CyclicClassification", "LastCycle", "Classification"]
