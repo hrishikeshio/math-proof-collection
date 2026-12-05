@@ -1,0 +1,8 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+0df444a360eaa60ab8c11dca51a86af692955474
+e3301c5dbc1e8784169449e9db3e8d34c7f908d403d2710f744e4ac6acb8a090  SchroederDirectTerms.lean
+'SeparableSource.SchroederChildren.directLocal_eq_terms' depends on axioms: [propext, Classical.choice, Quot.sound]
+b0e5d1121130ae0d4e08050bc8179f8915516e419e0ba81c934f6fdbb8fe4a58  SchroederDirectSource.lean
+'SeparableSource.SchroederChildren.directPointSplitMean_eq_terms' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

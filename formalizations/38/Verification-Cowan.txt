@@ -1,0 +1,18 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+0df444a360eaa60ab8c11dca51a86af692955474
+14c76f1b6f766b7db8869ab3632c542fa2c5e8fcecbb12cf7e984174dace8cd2  SchroederSplitConstants.lean
+'SeparableSource.SchroederChildren.directPointSplitMean_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.directPointSplitMean_three' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.directPointSplitMean_four' depends on axioms: [propext, Classical.choice, Quot.sound]
+face3948d367132003efd919d2a8883497bcc03cb6814f26dbefeb78c16d614b  SchroederMomentConvolution.lean
+'SeparableSource.SchroederChildren.rawMoment_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+767073a08d1ab869d8b13bcb5de16dfaf52127ef25f236fdb4c68c30a0a5fa40  SchroederFourMomentConvolution.lean
+'SeparableSource.SchroederChildren.excludes_cowan_of_split_moment_identities' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+fbb4086e913e5be5fcc34cea7eddba8a633a49336cac1f949c63c9a90b8ad3b2  SchroederMomentConstants.lean
+'SeparableSource.SchroederChildren.cowan_diagonal_log_laws_disproved' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

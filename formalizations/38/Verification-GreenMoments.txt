@@ -1,0 +1,84 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+0df444a360eaa60ab8c11dca51a86af692955474
+3e0ad346e56d091b0626459eb8bf77e5991dee1b7eb89532faab2932e8f2f74e  SchroederGreenPuiseux.lean
+'SchroederWalk.actual_green_denominator_right_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederWalk.actual_green_remainder_right_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederWalk.actual_green_resolvent_analyticAt_of_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederWalk.stepCharacteristic_even_on' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederWalk.positiveGreenRemainder_deriv_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+460df34d82bc4757a6dc5423857085ab9db908ecd1c7c86804dd72b5aa9998c7  SchroederGreenRemainder.lean
+'SchroederWalk.positiveGreenRemainder_integral_le_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+43ad2bf63c99d741d5b0936577c6b101523fb8ccea897a10720a432120f559e9  SchroederGreenModelTail.lean
+'SchroederWalk.dampedHalfModel_tail_le_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+4505c2c031155073803e8c1a33afa0b357630a859ed48d241e477b85b4ae70e7  SchroederGreenSharp.lean
+'SeparableSource.SchroederChildren.actualSkewGreen_scale_tendsto' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.actualSkewGreen_neg' depends on axioms: [propext, Classical.choice, Quot.sound]
+0ffad1506ae6fb1b83a52eb35f9cc2fbd6eec6e461987ce7f113519e20630a44  SchroederMarkedAncestor.lean
+'SeparableSource.SchroederChildren.mean_childToll' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.meanToll_eq_marked_ancestor' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+9ce6a0b4aa8715098251e590dddf91341118ba26f6a82a11b568a5f57f23f555  SchroederMarkedGreen.lean
+'SeparableSource.SchroederChildren.sum_direct_ancestor_paths' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.meanToll_eq_firstMoment_add_green' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+e5dacb5ab61a69ced3a951e460ca57b2e0b55d5b297fe1bcdd4db6dc189b741c  SchroederChildMoment.lean
+'SeparableSource.SchroederChildren.childFiberEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.childToll_pointPower_eq_sum' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.pointPowerToll_skew_eq_childToll' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.pointPowerToll_local_identity' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.meanLocalPointSplitToll_eq_leaf_add_roots' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+70a60bee791d1746ff9bc1f7d42b45ceb2806d6576c3d34832ed17985fee50c7  SchroederPointPowerGreen.lean
+'SeparableSource.SchroederChildren.meanPointPower_eq_firstMoment_add_green' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.summable_weightedPointPower_of_green_finite' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+2f0b92c8483745cea69d8cc1661779525b7973837e1b5b54e37388a26bfc9e3b  SchroederLogSums.lean
+'SchroederLogSums.partial_sum_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederLogSums.partial_sum_normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederLogSums.partial_sum_of_equivalent' depends on axioms: [propext, Classical.choice, Quot.sound]
+72cf75b1c352f1bd68638081d113387c5668d2ea381e7fc07a8c858234757093  SchroederConvolution.lean
+'SchroederConvolution.eventually_uniform_central' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederConvolution.normalized_convolution_of_localization' depends on axioms: [propext, Classical.choice, Quot.sound]
+ddc23748d37342a8e1e4865ad9ef872bbc9d5944229e5ecb2d566f144d50b7f6  SchroederConvolutionBounds.lean
+'SchroederConvolution.sum_inv_sqrt_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederConvolution.power_tail_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederConvolution.farPower_tsum_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederConvolution.log_pow_ratio_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederConvolution.far_envelope_product_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+ffbd4842a22a237abb4e464f0cc632f03f52f1647ed5d0d48f2e3d707dd0f361  SchroederConvolutionMass.lean
+'SchroederConvolution.central_mass_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+75b29a52561f983898d26ea198a4e49440245ac823bc1a77d044d180d2121826  SchroederConvolutionExterior.lean
+'SchroederConvolution.middle_envelope_sum_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederConvolution.far_envelope_sum_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederConvolution.convolution_exterior_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+f10a3823fbf8757ea9d1cb1262db13840ed33b870fa01b63a51fe3d51a09d8ee  SchroederCriticalConvolution.lean
+'SchroederConvolution.normalized_critical_convolution' depends on axioms: [propext, Classical.choice, Quot.sound]
+fc893b43a7c37661691d1a5f586d69262e972c9f4bae40c6d35013fd51ddb698  SchroederMarkedChildren.lean
+'SeparableSource.SchroederChildren.marked_actual_children' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.critical_arity_coefficient' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+3d821e2dcdfedfb33772308f26635a1ac866af52610de8e58b3c083067924362  SchroederDirectPowers.lean
+'SeparableSource.SchroederChildren.direct_power_splits' depends on axioms: [propext, Quot.sound]
+'SeparableSource.SchroederChildren.markedProduct_eq_selection' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+4239e43940115c066b7b9618465cb238a5e192fe39287d130675e44ff8ecd92c  SchroederArity.lean
+'SeparableSource.SchroederChildren.directFamilyEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.directFamily_real_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+611aedb8269e2c8b11f4e9bfa30bb7bd6d31e71a82449899797911049acb37b9  SchroederDirectMean.lean
+'SeparableSource.SchroederChildren.directSelectedMean_eq' depends on axioms: [propext, Classical.choice, Quot.sound]

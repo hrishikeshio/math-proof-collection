@@ -1,0 +1,26 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+0df444a360eaa60ab8c11dca51a86af692955474
+e693e1b9a4e38d557ac6cce390be2e1c0e584f28e8b12fe14f4da837bab6cc72  SchroederGreenFourier.lean
+'SchroederWalk.greenCoefficient_eq_fourierCoeff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederWalk.integral_inv_sqrt_mul_cexp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederWalk.damped_model_scale_tendsto' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederWalk.green_resolvent_remainder_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederWalk.oscillatoryIntegral_le_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.actualSkewGreen_eq_fourier' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+06b7aae77161bc9e067273426ea3928ac4f18597c158ae4bf3b6967e1e436b5c  SchroederPointedTree.lean
+'SeparableSource.SchroederChildren.pointedFittingTreeEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.pointedFittingTreeEquiv_bottomTarget' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+6379d4e8589d8c9ae7c551011581a7a4ac313932d9df4b9f1ce03eb0212faa85  SchroederFirstMoment.lean
+'SeparableSource.SchroederChildren.summable_weightedPointPower_one' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.boltzmannPointMoment_one_direct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.boltzmannPointMoment_one_skew' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

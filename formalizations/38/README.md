@@ -4,6 +4,10 @@ Hrishikesh Huilgolkar prepared this Lean formalization with AI assistance.
 
 Write \(s_n=|\operatorname{Av}_n(2413,3142)|\), \(d_n\) for the number of derangements in that class, and \(q_n=d_n/s_n\). The target in the [manuscript](../../derangement-proportions/separable-derangement-constant.md) is \((\log n)^2q_n\to F(0)(1+1/a(0))/2>0\), with \(F\) a normalized positive harmonic function for the killed integer walk. The proposed \(1/\log n\) scale and constant \(1/[\pi(3\sqrt2-4)]\) are Cowan’s Conjectures 11–12. Davis established the zero limit, excluded fixed power laws, and gave bounds between inverse powers of the logarithm. [Cowan](https://doi.org/10.5281/zenodo.22044502) · [Davis, limit and supporting proofs](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/) · [Davis, logarithmic bounds](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/logarithmic-bounds/)
 
+## Result for Cowan’s Conjectures 11 and 12
+
+Choose a separable permutation of size $n$ uniformly at random. Let $q_n$ be the chance that every element moves. Lean proves that $q_n\log n$ tends to **zero**. Cowan predicted a positive limit in Conjecture 11 and proposed its value in Conjecture 12. The theorem rules out both predictions. The stronger square-log limit in the manuscript still needs a full formal proof. [Theorem](SchroederMomentConstants.lean) · [Verification](Verification-Cowan.txt) · [Mathematical argument and prior work](Moment-route.md)
+
 ## Lean scope
 
 - [SeparableSource.lean](SeparableSource.lean) defines the actual permutation counts. It proves the exhaustive and exclusive direct-or-skew root classification, the unique standardized split at each specified cut, and a bijection with the least-cut binary expressions. The bijection gives exact counts with or without a specified displacement, using the shift identities for direct and skew sums. The file also proves the equal sign weights and derives the main-diagonal limit and both negative answers from the two actual signed limits.
@@ -22,39 +26,45 @@ Write $R=3-2\sqrt2$ and $w_n=b_n R^n$. The checked inequalities give $1/48\le n\
 
 For $H\ge1$ independent critical side trees, the probability that their total number of leaves equals any particular integer is at most $16384/H^2$. Lean checks the generating function, normalization and Fourier inversion for these tree counts. [Fourier estimates](SchroederAtoms.lean) · [Actual size distribution](SchroederLaw.lean)
 
-To refute Cowan's conjectures it would suffice to bound the chance that the direct side branches all miss the diagonal through an initial segment of the tree. Lean proves the transfer from such a bound with exponent $3/2$, together with a polynomial bound for excluded records, to $(\log n)q_n\to0$. The finite count comparison in this transfer is unconditional. [Finite record proof](SeparableUpper.lean) · [Precise hypotheses and conclusion](SeparableUpperConcrete.lean) · [Verification and source hashes](Verification-SizeLaws.txt)
+The finite-size transfer uses a bound on the chance that the direct side branches all miss the diagonal through an initial segment of the tree. Lean proves the transfer from such a bound with exponent $3/2$, together with a polynomial bound for excluded records, to $(\log n)q_n\to0$. The finite count comparison in this transfer is unconditional. [Finite record proof](SeparableUpper.lean) · [Precise hypotheses and conclusion](SeparableUpperConcrete.lean) · [Verification and source hashes](Verification-SizeLaws.txt)
 
 The square-log limit for the actual counts remains open in Lean. Davis proved two-sided occupation estimates up to constant factors. The candidate proof needs a sharp estimate with a controlled error to obtain the logarithmic barriers for the concrete walk. It also needs endpoint concentration and the expected range at each finite size and root sign. [Davis’s logarithmic bounds, §1](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/logarithmic-bounds/)
 
-### A shorter route to the original conjectures
+### From diagonal hits to the answer
 
-Both conjectures would fail if the chance that a random separable permutation moves every card, multiplied by the logarithm of its size, tends to zero. Lean now reduces this conclusion to a single inequality on the actual permutations. In the formula below, $a(x)$ is the probability that every side branch at a direct root misses diagonal $x$. The random integer $J$ is the shift at a skew root. One needs some $\beta>1$ and $C\ge0$ such that $a(x)\,\mathbb E[f(x+J)]\le f(x)$ for every integer $x$, where $f(x)=C+\log(2+|x|)^\beta$. This inequality remains to be proved. [Conditional Cowan theorem](SchroederCowanBarrier.lean) · [Actual transition and survival](SchroederPrefixLaw.lean) · [Checked source hashes](Verification-Barrier.txt)
+A point on the main diagonal represents an element that stays in place. The proof counts points on distant diagonals inside the branches of a random tree representing a separable permutation. Its first four moments give a lower bound for the chance of at least one hit. That bound is strong enough to show that the chance of avoiding every hit decays faster than $1/\log n$. The final transfer counts actual permutations at each finite size. [Green function](SchroederGreenSharp.lean) · [Exact branch counts](SchroederDirectSource.lean) · [Four moments](SchroederFourMomentConvolution.lean) · [Transfer to finite permutations](SchroederMomentScaling.lean)
 
-Lean checks the normalization of the record distribution, the bound on the probability of excluded records, and the Fourier transform of the actual shifts. These results justify the passage from a finite permutation to the inequality above. The occupation calculation also gives a lower bound from four moments, conditional on their asymptotics. [Record coverage](SchroederRecordCoverage.lean) · [Shift transform](SchroederPrefixFourier.lean) · [Occupation moments](SchroederOccupationMoments.lean) · [Walk and cutoff checks](Verification-WalkCoverage.txt)
-
-It suffices to establish the inequality with $C=0$ outside a finite set. Each remaining displacement can be reached by a concrete side branch, which allows a constant to handle the finite set. Lean also checks the sharp leading coefficient of the shift probability and the exact formula relating a branch hit to the killing probability $1-a(x)$. [Finite set](SchroederBarrierCore.lean) · [Shift tail](SchroederSkewLaw.lean) · [Killing probability](SchroederKillingFromOccupation.lean) · [Verification](Verification-Sharp.txt)
-
-For the specific choice $\beta=1.01$, Lean bounds the increase in $f$ caused by an actual skew step. If $b=\lim_{k\to\infty}k^{3/2}\Pr(J=k)$, it is sufficient to prove $\sqrt{|x|}\log(2+|x|)(1-a(x))\ge 8.2b$ at all sufficiently large displacements. Lean also proves that four precise estimates for the unscaled number of points on a diagonal would imply this bound. The four estimates are hypotheses of that theorem. [Paired drift and sufficient lower bound](SchroederOccupationCriterion.lean) · [Four-moment criterion](SchroederMomentScaling.lean) · [Drift verification](Verification-Drift.txt) · [Moment verification](Verification-MomentCriterion.txt)
-
-The [analytical audit](Analytic-audit.md) derives the required constants from Davis’s renewal identities on paper. It also gives a shorter proof of the upper bound on the number of occupied diagonals. The audit identifies which Green-function and Fourier estimates still need a formal proof for these permutations.
+Davis previously proved the zero limit, the sharp leading Green coefficient in writing and upper and lower logarithmic bounds. The four-moment calculation rules out Cowan’s positive logarithmic limit. [Davis’s proof](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/proof/) · [Logarithmic bounds](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/logarithmic-bounds/)
 
 ## Reproduce the checks
 
-Use Lean `leanprover/lean4:v4.33.1` with mathlib at `0df444a360eaa60ab8c11dca51a86af692955474`. From this directory in a project at that revision, the following POSIX command rebuilds the finite record and size-law modules in dependency order. [Original verification](Verification.txt) · [Schröder-tree verification](Verification-Schroeder.txt) · [Size-law verification](Verification-SizeLaws.txt)
+Use Lean `leanprover/lean4:v4.33.1` with mathlib at `0df444a360eaa60ab8c11dca51a86af692955474`. From this directory in that project, this command rebuilds the complete dependency chain for the final theorem.
 
 ```sh
 lake env sh -eu -c '
   export LEAN_PATH=".:${LEAN_PATH}"
-  for module in SeparableSource SchroederChildren SchroederInterior SchroederTreeCount \
-    SchroederCriticalMass SchroederSizeSeries SchroederSizeBounds SchroederSizeRatio \
-    SchroederAtoms SchroederLaw SeparableUpper SeparableUpperConcrete \
-    SchroederWalk SchroederRootLaw SchroederRecordCutoff SchroederRecordCoverage \
-    SeparableDriftIntegral SchroederDisplacementLaw SchroederUpperSurvival \
-    SchroederPrefixLaw SchroederPrefixFourier SchroederThreeHalves \
-    SchroederBarrierEndpoint SchroederCowanBarrier SchroederOccupationMoments SchroederConcaveDrift \
-    SchroederTail SchroederSkewTail SchroederSkewLaw SchroederBarrierCore SchroederKillingFromOccupation \
-    SchroederDriftTail SchroederPairedDrift SchroederDriftCoefficient SchroederAveragePair \
-    SchroederOccupationCriterion SchroederFourMomentCriterion SchroederMomentScaling
+  for module in SchroederConvolutionBounds SchroederConvolution SchroederLogSums \
+    SchroederConvolutionMass SchroederConvolutionExterior SchroederCriticalConvolution \
+    SchroederAtoms SchroederCriticalMass SchroederSizeSeries \
+    SchroederSizeBounds SeparableSource SchroederChildren \
+    SchroederTreeCount SchroederLaw SchroederRootLaw \
+    SchroederOccupationMoments SchroederWalk SchroederInterior \
+    SchroederDisplacementLaw SchroederPointedTree SeparableUpper \
+    SchroederRecordCutoff SchroederUpperSurvival SchroederPrefixLaw \
+    SchroederPrefixFourier SchroederGreenFourier SchroederTail \
+    SchroederSkewTail SchroederSkewLaw SchroederRecordCoverage \
+    SchroederSizeRatio SeparableUpperConcrete SchroederThreeHalves \
+    SchroederBarrierEndpoint SchroederCowanBarrier SchroederConcaveDrift \
+    SchroederAveragePair SchroederFirstMoment SchroederMarkedAncestor \
+    SchroederMarkedGreen SchroederChildMoment SchroederPointPowerGreen \
+    SchroederDriftTail SchroederPairedDrift SchroederDriftCoefficient \
+    SchroederBarrierCore SchroederOccupationCriterion SchroederKillingFromOccupation \
+    SchroederFourMomentCriterion SchroederMomentScaling SchroederMomentConvolution \
+    SchroederFourMomentConvolution SchroederGreenPuiseux SchroederGreenRemainder \
+    SchroederGreenModelTail SchroederGreenSharp SchroederMarkedChildren \
+    SchroederDirectPowers SchroederArity SchroederDirectTerms \
+    SchroederDirectMean SchroederDirectSource SchroederSplitConstants \
+    SchroederMomentConstants
   do
     lean -DwarningAsError=true -o "$module.olean" "$module.lean"
   done
