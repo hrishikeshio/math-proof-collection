@@ -42,3 +42,5 @@ lake --wfail build
 ```
 
 On 5 December 2026 this build passed locally with the workspace processor limit and the nine pinned dependency checkouts. The five printed axiom reports contained only `propext`, `Classical.choice` and `Quot.sound`. The package also proves that the distance is integrable under each nonnegative penalty and that the boundary of the disk has area zero.
+
+A [single-file version](DiskMonotonicity.lean) is also available for the project proof checker. Run `lake env lean --wfail /path/to/DiskMonotonicity.lean` in the pinned mathlib environment.
