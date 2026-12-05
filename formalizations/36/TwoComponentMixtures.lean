@@ -1,4 +1,5 @@
 import Mathlib.Probability.Distributions.Beta
+import Mathlib.MeasureTheory.Constructions.Pi
 import Mathlib.MeasureTheory.Function.AEEqOfLIntegral
 import Mathlib.MeasureTheory.Measure.Prod
 import Mathlib.Tactic
@@ -300,3 +301,229 @@ end TwoComponentMixtures
 #print axioms TwoComponentMixtures.all_model_components_separated
 #print axioms TwoComponentMixtures.different_parameter_measures
 #print axioms TwoComponentMixtures.two_against_two_identity
+
+namespace TwoComponentMixtures
+open ProbabilityTheory MeasureTheory
+
+/-- Proportions left by successive beta stick breaks, including the final remainder. -/
+def share : (m : ℕ) → (Fin m → ℝ) → Fin (m+1) → ℝ
+  | 0, _, _ => 1
+  | m+1, z, i => Fin.cases (z 0) (fun j => (1-z 0)*share m (fun k => z k.succ) j) i
+
+theorem share_total (m : ℕ) (z : Fin m → ℝ) : ∑ i, share m z i=1 := by
+  induction m with
+  | zero => simp [share]
+  | succ m ih =>
+    rw [Fin.sum_univ_succ]
+    simp only [share,Fin.cases_zero,Fin.cases_succ,←Finset.mul_sum,ih,mul_one]
+    ring
+
+theorem share_measurable (m : ℕ) (i : Fin (m+1)) :
+    Measurable (fun z : Fin m → ℝ => share m z i) := by
+  induction m with
+  | zero => exact measurable_const
+  | succ m ih =>
+    refine Fin.cases ?_ (fun j => ?_) i
+    · exact measurable_pi_apply 0
+    · change Measurable (fun z : Fin (m+1) → ℝ =>
+        (1-z 0)*share m (fun k => z k.succ) j)
+      have tail : Measurable (fun z : Fin (m+1) → ℝ => fun k : Fin m => z k.succ) :=
+        measurable_pi_iff.mpr fun k => measurable_pi_apply k.succ
+      exact (measurable_const.sub (measurable_pi_apply 0)).mul ((ih j).comp tail)
+
+/-- Independent beta breaks with parameters (1,m), ..., (1,1) give the
+uniform Dirichlet split of a residual mass into m+1 parts. -/
+noncomputable def remainingBreaks (m : ℕ) : Measure (Fin m → ℝ) :=
+  Measure.pi (fun i : Fin m => betaMeasure 1 ((m-i.val : ℕ) : ℝ))
+
+theorem breaks_probability (m : ℕ) : IsProbabilityMeasure (remainingBreaks m) := by
+  have (i : Fin m) : IsProbabilityMeasure (betaMeasure 1 ((m-i.val : ℕ) : ℝ)) :=
+    isProbabilityMeasureBeta (by norm_num) (by exact_mod_cast Nat.sub_pos_of_lt i.isLt)
+  unfold remainingBreaks
+  infer_instance
+
+/-- Generalized Dirichlet uses the beta coordinate for its first share.
+Beta–Liouville uses it for the sum of the displayed shares. In both cases
+the omitted last share is one minus the sum of the displayed coordinates. -/
+def observeShares (isLiouville : Bool) (m : ℕ) (z : ℝ × (Fin m → ℝ)) (i : Fin (m+1)) : ℝ :=
+  if isLiouville then z.1*share m z.2 i else
+    Fin.cases z.1 (fun j : Fin m => (1-z.1)*share m z.2 j.castSucc) i
+
+theorem observe_measurable (b : Bool) (m : ℕ) : Measurable (observeShares b m) := by
+  apply measurable_pi_iff.mpr
+  intro i
+  cases b with
+  | false =>
+    refine Fin.cases ?_ (fun j => ?_) i
+    · exact measurable_fst
+    · exact (measurable_const.sub measurable_fst).mul ((share_measurable m j.castSucc).comp measurable_snd)
+  | true => exact measurable_fst.mul ((share_measurable m i).comp measurable_snd)
+
+noncomputable def componentLaw (b : Bool) (m : ℕ) (a c : ℝ) : Measure (Fin (m+1) → ℝ) :=
+  ((betaMeasure a c).prod (remainingBreaks m)).map (observeShares b m)
+
+theorem component_probability (b : Bool) (m : ℕ) {a c : ℝ} (ha : 0<a) (hc : 0<c) :
+    IsProbabilityMeasure (componentLaw b m a c) := by
+  have := isProbabilityMeasureBeta ha hc
+  have := breaks_probability m
+  unfold componentLaw
+  exact Measure.isProbabilityMeasure_map (observe_measurable b m).aemeasurable
+
+theorem actual_mixture_laws (b : Bool) (m : ℕ) :
+    ENNReal.ofReal (3/5 : ℝ) • componentLaw b m 2 1 + ENNReal.ofReal (2/5 : ℝ) • componentLaw b m 1 3 =
+    ENNReal.ofReal (3/5 : ℝ) • componentLaw b m 1 2 + ENNReal.ofReal (2/5 : ℝ) • componentLaw b m 3 1 := by
+  have := breaks_probability m
+  exact randomized_observation_eq (remainingBreaks m) (observeShares b m) (observe_measurable b m)
+
+/-- Either the first share or the sum recovers the original beta variable. -/
+def recoverCoordinate (b : Bool) (m : ℕ) (x : Fin (m+1) → ℝ) : ℝ :=
+  if b then ∑ i, x i else x 0
+
+theorem recover_law (b : Bool) (m : ℕ) (a c : ℝ) :
+    (componentLaw b m a c).map (recoverCoordinate b m) = betaMeasure a c := by
+  have := breaks_probability m
+  have hm : Measurable (recoverCoordinate b m) := by
+    cases b <;> unfold recoverCoordinate <;> simp only [Bool.false_eq_true,if_false,if_true]
+    · exact measurable_pi_apply 0
+    · fun_prop
+  rw [componentLaw,Measure.map_map hm (observe_measurable b m)]
+  have he : recoverCoordinate b m ∘ observeShares b m = Prod.fst := by
+    funext z
+    cases b with
+    | false => rfl
+    | true =>
+      change (∑ i, z.1*share m z.2 i)=z.1
+      rw [←Finset.mul_sum,share_total,mul_one]
+  rw [he,Measure.map_fst_prod,measure_univ,one_smul]
+
+def testA (i : Fin 4) : ℝ := ![2,1,1,3] i
+def testB (i : Fin 4) : ℝ := ![1,3,2,1] i
+private def polynomialPDF (i : Fin 4) (x : ℝ) := ![2*x,3*(1-x)^2,2*(1-x),3*x^2] i
+
+private theorem polynomialPDF_eq (i : Fin 4) (x : ℝ) (hx : x ∈ Set.Ioo (0:ℝ) 1) :
+    betaPDFReal (testA i) (testB i) x=polynomialPDF i x := by
+  obtain ⟨h₀,h₁,h₂,h₃⟩ := components x hx
+  fin_cases i
+  · exact h₀
+  · exact h₁
+  · exact h₂
+  · exact h₃
+
+theorem four_laws_distinct (b : Bool) (m : ℕ) :
+    Function.Injective (fun i : Fin 4 => componentLaw b m (testA i) (testB i)) := by
+  intro i j he
+  have heq := congrArg (fun μ : Measure (Fin (m+1) → ℝ) => μ.map (recoverCoordinate b m)) he
+  dsimp only at heq
+  rw [recover_law,recover_law] at heq
+  have hμ (i : Fin 4) : Measurable (betaPDF (testA i) (testB i)) :=
+    (measurable_betaPDFReal _ _).ennreal_ofReal
+  have hao := (withDensity_eq_iff_of_sigmaFinite (μ := (volume : Measure ℝ))
+    (hμ i).aemeasurable (hμ j).aemeasurable).mp heq
+  let U := Set.Ioo (0:ℝ) 1
+  have hae : (fun x => ENNReal.ofReal (polynomialPDF i x)) =ᵐ[volume.restrict U]
+      (fun x => ENNReal.ofReal (polynomialPDF j x)) := by
+    filter_upwards [ae_restrict_of_ae (s:=U) hao, ae_restrict_mem (μ:=volume) (s:=U) measurableSet_Ioo] with x hx hxU
+    change ENNReal.ofReal (betaPDFReal _ _ x)=ENNReal.ofReal (betaPDFReal _ _ x) at hx
+    rwa [polynomialPDF_eq _ x hxU,polynomialPDF_eq _ x hxU] at hx
+  have cont (k : Fin 4) : Continuous (fun x => ENNReal.ofReal (polynomialPDF k x)) := by
+    have hc : Continuous (fun x : ℝ => polynomialPDF k x) := by
+      fin_cases k
+      · change Continuous (fun x : ℝ => 2*x)
+        fun_prop
+      · change Continuous (fun x : ℝ => 3*(1-x)^2)
+        fun_prop
+      · change Continuous (fun x : ℝ => 2*(1-x))
+        fun_prop
+      · change Continuous (fun x : ℝ => 3*x^2)
+        fun_prop
+    exact ENNReal.continuous_ofReal.comp hc
+  have hs : U ⊆ closure (interior U) := by rw [isOpen_Ioo.interior_eq]; exact subset_closure
+  have hsig := Measure.eqOn_of_ae_eq hae (cont i).continuousOn (cont j).continuousOn hs
+    (show (1/4:ℝ)∈U by constructor <;> norm_num)
+  have hreal := congrArg ENNReal.toReal hsig
+  change (ENNReal.ofReal (polynomialPDF i (1/4))).toReal =
+    (ENNReal.ofReal (polynomialPDF j (1/4))).toReal at hreal
+  fin_cases i <;> fin_cases j <;> first | rfl | norm_num [polynomialPDF] at hreal
+
+/-- The first beta law and the independent breaks of the remaining share. -/
+structure Shapes (m : ℕ) where
+  firstA : ℝ
+  firstB : ℝ
+  breakA : Fin m → ℝ
+  breakB : Fin m → ℝ
+
+/-- For the Dirichlet angular law, the second shape of a break is the
+sum of the later angular shapes. Consecutive second shapes therefore differ
+by the next first shape, with the last second shape the last angular shape. -/
+def admissible (liouville : Bool) (m : ℕ) (p : Shapes m) : Prop :=
+  0 < p.firstA ∧ 0 < p.firstB ∧ (∀ i, 0 < p.breakA i ∧ 0 < p.breakB i) ∧
+  (liouville = true → ∀ i j : Fin m, j.val = i.val+1 → p.breakB i = p.breakA j+p.breakB j)
+
+noncomputable def familyLaw (b : Bool) (m : ℕ) (p : Shapes m) : Measure (Fin (m+1) → ℝ) :=
+  ((betaMeasure p.firstA p.firstB).prod
+    (Measure.pi (fun i => betaMeasure (p.breakA i) (p.breakB i)))).map (observeShares b m)
+
+/-- Identifiability of mixtures with fewer than the number of categories. -/
+def Identifiable (b : Bool) (m : ℕ) : Prop :=
+  ∀ (k l : ℕ), 0 < k → k < m+2 → 0 < l → l < m+2 →
+    ∀ (P : Fin k → Shapes m) (Q : Fin l → Shapes m),
+      (∀ i, admissible b m (P i)) → (∀ i, admissible b m (Q i)) →
+      Function.Injective P → Function.Injective Q →
+      ∀ (w : Fin k → ℝ) (v : Fin l → ℝ),
+        (∀ i, 0 < w i) → (∀ i, 0 < v i) → (∑ i, w i)=1 → (∑ i, v i)=1 →
+        (∑ i, ENNReal.ofReal (w i) • familyLaw b m (P i)) =
+        (∑ i, ENNReal.ofReal (v i) • familyLaw b m (Q i)) →
+        ∃ e : Fin k ≃ Fin l, ∀ i, P i=Q (e i) ∧ w i=v (e i)
+
+def exampleShapes (m : ℕ) (i : Fin 4) : Shapes m :=
+  ⟨testA i, testB i, fun _ => 1, fun j => ((m-j.val : ℕ) : ℝ)⟩
+
+theorem example_admissible (b : Bool) (m : ℕ) (t : Fin 4) :
+    admissible b m (exampleShapes m t) := by
+  refine ⟨?_,?_,?_,?_⟩
+  · change 0 < testA t
+    fin_cases t <;> norm_num [testA]
+  · change 0 < testB t
+    fin_cases t <;> norm_num [testB]
+  · intro i
+    change 0 < (1:ℝ) ∧ 0 < ((m-i.val : ℕ) : ℝ)
+    exact ⟨zero_lt_one, by exact_mod_cast Nat.sub_pos_of_lt i.isLt⟩
+  · intro _ i j hij
+    have h : (m-i.val : ℕ) = 1+(m-j.val) := by omega
+    change ((m-i.val : ℕ) : ℝ) = 1+((m-j.val : ℕ) : ℝ)
+    exact_mod_cast h
+
+theorem example_law (b : Bool) (m : ℕ) (i : Fin 4) :
+    familyLaw b m (exampleShapes m i)=componentLaw b m (testA i) (testB i) := rfl
+
+theorem all_sizes_nonidentifiable (b : Bool) (m : ℕ) (hm : 0<m) : ¬ Identifiable b m := by
+  intro h
+  let left : Fin 2 → Fin 4 := ![0,1]
+  let right : Fin 2 → Fin 4 := ![2,3]
+  let w : Fin 2 → ℝ := ![3/5,2/5]
+  have distinct : Function.Injective (exampleShapes m) := by
+    intro i j he
+    have heq := congrArg (familyLaw b m) he
+    rw [example_law,example_law] at heq
+    exact four_laws_distinct b m heq
+  have hl : Function.Injective left := by decide
+  have hr : Function.Injective right := by decide
+  have hpos (i : Fin 2) : 0 < w i := by fin_cases i <;> norm_num [w]
+  have hsum : (∑ i, w i)=1 := by norm_num [Fin.sum_univ_two,w]
+  have heq : (∑ i, ENNReal.ofReal (w i) • familyLaw b m (exampleShapes m (left i))) =
+      (∑ i, ENNReal.ofReal (w i) • familyLaw b m (exampleShapes m (right i))) := by
+    simp only [Fin.sum_univ_two,example_law]
+    exact actual_mixture_laws b m
+  obtain ⟨e,he⟩ := h 2 2 (by decide) (by omega) (by decide) (by omega)
+    _ _ (fun i => example_admissible b m (left i)) (fun i => example_admissible b m (right i))
+    (distinct.comp hl) (distinct.comp hr) w w hpos hpos hsum hsum heq
+  have hbad : left 0=right (e 0) := distinct (he 0).1
+  have disjoint (j : Fin 2) : left 0 ≠ right j := by fin_cases j <;> decide
+  exact disjoint (e 0) hbad
+
+end TwoComponentMixtures
+
+#print axioms TwoComponentMixtures.actual_mixture_laws
+#print axioms TwoComponentMixtures.component_probability
+#print axioms TwoComponentMixtures.four_laws_distinct
+#print axioms TwoComponentMixtures.all_sizes_nonidentifiable

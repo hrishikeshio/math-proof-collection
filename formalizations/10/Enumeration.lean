@@ -7148,4 +7148,505 @@ theorem unrestricted_generating_function :
 end PowerAssembly
 #print axioms PowerAssembly.head_partition
 #print axioms PowerAssembly.unrestricted_generating_function
+namespace ShortMiddleDP
+
+/-- All intervals throughout are half open. -/
+structure Range where
+  left : ℕ
+  right : ℕ
+
+def Range.mem (I : Range) (i : ℕ) : Prop := I.left≤ i ∧ i<I.right
+instance (I : Range) (i : ℕ) : Decidable (I.mem i) := inferInstanceAs (Decidable (_ ∧ _))
+
+def no231 (I : Range) (f : ℕ → ℕ) (lo hi : ℕ) : Prop :=
+  ∀ i j k, lo≤ i → i<j → j<k → k<hi → I.mem i → I.mem k → ¬(f k<f i ∧ f i<f j)
+
+def decreasing (I : Range) (f : ℕ → ℕ) (lo hi : ℕ) : Prop :=
+  ∀ i j, lo≤ i → i<j → j<hi → I.mem i → I.mem j → ¬f i<f j
+
+def valid (I : Range) (d : Bool) (f : ℕ → ℕ) (lo hi : ℕ) : Prop :=
+  no231 I f lo hi ∧ (d=true → decreasing I f lo hi)
+
+private theorem restrict_valid (I : Range) (d : Bool) (f : ℕ → ℕ) {l u L U : ℕ}
+    (v : valid I d f l u) (ll : l≤L) (uu : U≤u) : valid I d f L U := by
+  exact ⟨fun i j k li ij jk ku ii ik => v.1 i j k (by omega) ij jk (by omega) ii ik,
+    fun mode i j li ij ju ii ij' => v.2 mode i j (by omega) ij (by omega) ii ij'⟩
+
+/-- Removing the minimum changes precisely the interval tests that
+contain its position. The left and right tests use the same values, so
+translation of either child's values can be performed independently. -/
+theorem split_test (I : Range) (d : Bool) (f : ℕ → ℕ) {lo root hi : ℕ}
+    (lr : lo≤root) (rh : root<hi)
+    (lowest : ∀ i,lo≤ i → i<hi → i≠root → f root<f i)
+    (separate : ∀ i j,lo≤ i → i<root → root<j → j<hi → f i<f j) :
+    valid I d f lo hi ↔
+      (d=true → I.mem root → ¬(root+1<hi ∧ I.mem (root+1))) ∧
+      valid I (d || decide (I.mem root)) f lo root ∧ valid I d f (root+1) hi := by
+  constructor
+  · intro v
+    refine ⟨?_,?_,restrict_valid I d f v (by omega) le_rfl⟩
+    · rintro mode ir ⟨live,ine⟩
+      exact v.2 mode root (root+1) lr (by omega) live ir ine (lowest _ (by omega) live (by omega))
+    · have left := restrict_valid I d f v le_rfl rh.le
+      refine ⟨left.1,?_⟩
+      intro flag
+      by_cases ir : I.mem root
+      · intro i j li ij jr ii ij' rise
+        exact v.1 i j root li ij jr rh ii ir ⟨lowest i li (by omega) (by omega),rise⟩
+      · have mode : d=true := by simpa [ir] using flag
+        exact left.2 mode
+  · rintro ⟨guard,left,right⟩
+    have irule {i j : ℕ} (ij : i≤j) (ir : i≤root) (rj : root≤j)
+        (ii : I.mem i) (iv : I.mem j) : I.mem root := by
+      dsimp [Range.mem] at *;omega
+    have impossible {i j : ℕ} (ii : I.mem i) (ij' : I.mem j) (ir : i≤root)
+        (rj : root<j) (jh : j<hi) (mode : d=true) : False := by
+      have mid := irule (by omega) ir rj.le ii ij'
+      apply guard mode mid
+      refine ⟨by omega,?_⟩
+      dsimp [Range.mem] at *;omega
+    constructor
+    · intro i j k li ij jk kh ii ik bad
+      by_cases kl : k<root
+      · exact left.1 i j k li ij jk kl ii ik bad
+      by_cases ri : root< i
+      · exact right.1 i j k (by omega) ij jk kh ii ik bad
+      by_cases keq : k=root
+      · subst k
+        have mid : I.mem j := by dsimp [Range.mem] at *;omega
+        have flag : (d || decide (I.mem root))=true := by simp [ik]
+        exact left.2 flag i j li ij jk ii mid bad.2
+      by_cases ieq : i=root
+      · subst i
+        have := lowest k (by omega) kh (by omega)
+        omega
+      have := separate i k li (by omega) (by omega) kh
+      omega
+    · intro mode i j li ij jh ii ij' rise
+      by_cases jl : j<root
+      · exact left.2 (by simp [mode]) i j li ij jl ii ij' rise
+      by_cases ri : root< i
+      · exact right.2 mode i j (by omega) ij jh ii ij' rise
+      by_cases jeq : j=root
+      · subst j
+        have := lowest i li (by omega) (by omega)
+        omega
+      exact impossible ii ij' (by omega) (by omega) jh mode
+
+theorem valid_translate (I : Range) (d : Bool) {f g : ℕ → ℕ} {l u c : ℕ}
+    (same : ∀ i,l≤ i → i<u → f i=c+g i) :
+    valid I d f l u ↔ valid I d g l u := by
+  have cmp (i j : ℕ) (li : l≤ i) (iu : i<u) (lj : l≤j) (ju : j<u) : f i<f j ↔ g i<g j := by
+    rw [same i li iu,same j lj ju]
+    omega
+  constructor
+  · rintro ⟨avoid,dec⟩
+    refine ⟨?_,?_⟩
+    · intro i j k li ij jk ku ii ik bad
+      exact avoid i j k li ij jk ku ii ik
+        ⟨(cmp k i (by omega) ku li (by omega)).mpr bad.1,(cmp i j li (by omega) (by omega) (by omega)).mpr bad.2⟩
+    · intro flag i j li ij ju ii ij' bad
+      exact dec flag i j li ij ju ii ij' ((cmp i j li (by omega) (by omega) ju).mpr bad)
+  · rintro ⟨avoid,dec⟩
+    refine ⟨?_,?_⟩
+    · intro i j k li ij jk ku ii ik bad
+      exact avoid i j k li ij jk ku ii ik
+        ⟨(cmp k i (by omega) ku li (by omega)).mp bad.1,(cmp i j li (by omega) (by omega) (by omega)).mp bad.2⟩
+    · intro flag i j li ij ju ii ij' bad
+      exact dec flag i j li ij ju ii ij' ((cmp i j li (by omega) (by omega) ju).mp bad)
+
+end ShortMiddleDP
+
+namespace ShortMiddleDP
+open Middle Continuation SimpleHead
+
+private def merge (p : Equiv.Perm (Fin k)) (q : Equiv.Perm (Fin l)) :
+    Equiv.Perm (Fin (k+1+l)) := directSum (make p 1) q
+
+private theorem merge_avoids (p : Equiv.Perm (Fin k)) (q : Equiv.Perm (Fin l)) :
+    Avoids312 (merge p q) ↔ Avoids312 p ∧ Avoids312 q := by
+  rw [merge,avoid312_sum,head_avoids]
+
+private theorem merge_left (p : Equiv.Perm (Fin k)) (q : Equiv.Perm (Fin l)) {i : ℕ} (ik : i<k) :
+    atIndex (merge p q) i=1+atIndex p i := by
+  rw [merge,at_left _ _ (by omega),EqualBlocks.make_begin _ _ ik]
+
+private theorem merge_root (p : Equiv.Perm (Fin k)) (q : Equiv.Perm (Fin l)) :
+    atIndex (merge p q) k=0 := by
+  rw [merge,at_left _ _ (by omega),EqualBlocks.make_end _ _ le_rfl (by omega)]
+  omega
+
+private theorem merge_right (p : Equiv.Perm (Fin k)) (q : Equiv.Perm (Fin l)) {i : ℕ}
+    (ki : k< i) (lim : i<k+1+l) : atIndex (merge p q) i=k+1+atIndex q (i-(k+1)) :=
+  at_right _ _ (by omega) lim
+
+private theorem merge_injective {p p' : Equiv.Perm (Fin k)} {q q' : Equiv.Perm (Fin l)}
+    (same : merge p q=merge p' q') : p=p' ∧ q=q' := by
+  constructor
+  · ext i
+    have eq := congrArg (fun g => atIndex g i.val) same
+    rw [merge_left _ _ i.isLt,merge_left _ _ i.isLt,at_fin,at_fin] at eq
+    omega
+  · ext i
+    have eq := congrArg (fun g => atIndex g (k+1+i.val)) same
+    have lim : k+1+i.val<k+1+l := by have := i.isLt;omega
+    rw [merge_right _ _ (by omega) lim,merge_right _ _ (by omega) lim,
+      show k+1+i.val-(k+1)=i.val by omega,at_fin,at_fin] at eq
+    omega
+
+private theorem remove_root (p : Equiv.Perm (Fin (k+1))) (last : p (Fin.last k)=0) :
+    ∃ a : Equiv.Perm (Fin k),make a 1=p := by
+  let ext : {i : Fin (k+1) // i≠Fin.last k} ≃ {i : Fin (k+1) // i≠0} :=
+    p.subtypeEquiv (fun i => by rw [←last];exact p.injective.ne_iff.symm)
+  let a := ((finSuccAboveEquiv (Fin.last k)).trans ext).trans (finSuccAboveEquiv 0).symm
+  refine ⟨a,?_⟩
+  ext i
+  refine Fin.lastCases ?_ (fun j => ?_) i
+  · have root := EqualBlocks.make_end a 1 (i:=k) le_rfl (by omega)
+    change (make a 1 (Fin.last k)).val=(p (Fin.last k)).val
+    rw [last,←at_fin]
+    change atIndex (make a 1) k=0
+    omega
+  · have eq := (finSuccAboveEquiv 0).apply_symm_apply (ext (finSuccAboveEquiv (Fin.last k) j))
+    have vals := congrArg (fun z : {i : Fin (k+1) // i≠0} => z.val.val) eq
+    change (make a 1 (j.castAdd 1)).val=(p j.castSucc).val
+    rw [←at_fin]
+    change atIndex (make a 1) j.val=(p j.castSucc).val
+    rw [EqualBlocks.make_begin _ _ j.isLt,at_fin]
+    change ((finSuccAboveEquiv (0 : Fin (k+1)) (a j)).val).val=
+      (p ((finSuccAboveEquiv (Fin.last k) j).val)).val at vals
+    simp only [finSuccAboveEquiv_apply,Fin.zero_succAbove,Fin.succAbove_last_apply,Fin.val_succ] at vals
+    omega
+
+private theorem merge_exists {k l : ℕ} (p : Equiv.Perm (Fin (k+1+l))) (av : Avoids312 p)
+    (root : atIndex p k=0) : ∃ a : Equiv.Perm (Fin k),∃ c : Equiv.Perm (Fin l),merge a c=p := by
+  let _ : NeZero (k+1+l) := ⟨by omega⟩
+  let z : Fin (k+1+l) := ⟨k,by omega⟩
+  have last : p z=0 := Fin.ext ((at_fin p z).symm.trans root)
+  have cut := minimum_is_cut av last
+  have split (i : Fin (k+1+l)) : (p i).val<k+1 ↔ i.val<k+1 := by
+    have eq := cut i
+    change (p i).val≤k ↔ i.val≤k at eq
+    omega
+  obtain ⟨⟨left,right⟩,eq,_⟩ := split_at_boundary p split
+  have zz := congrArg (fun s => atIndex s k) eq
+  rw [at_left _ _ (by omega),root] at zz
+  obtain ⟨a,qa⟩ := remove_root left (Fin.ext ((at_fin left (Fin.last k)).symm.trans zz))
+  exact ⟨a,right,by rw [merge,qa,eq]⟩
+
+private def values (p : Equiv.Perm (Fin k)) (lo i : ℕ) : ℕ := atIndex p (i-lo)
+
+private def guard (I : Range) (d : Bool) (root hi : ℕ) :=
+  d=true → I.mem root → ¬(root+1<hi ∧ I.mem (root+1))
+
+private theorem valid_merge (p : Equiv.Perm (Fin k)) (q : Equiv.Perm (Fin l))
+    (I : Range) (d : Bool) (lo : ℕ) :
+    valid I d (values (merge p q) lo) lo (lo+(k+1+l)) ↔
+    guard I d (lo+k) (lo+(k+1+l)) ∧
+    valid I (d || decide (I.mem (lo+k))) (values p lo) lo (lo+k) ∧
+    valid I d (values q (lo+k+1)) (lo+k+1) (lo+(k+1+l)) := by
+  let root := lo+k
+  let hi := lo+(k+1+l)
+  let f := values (merge p q) lo
+  have left {i : ℕ} (li : lo≤ i) (lim : i<root) : f i=1+values p lo i := by
+    change atIndex (merge p q) (i-lo)=1+atIndex p (i-lo)
+    apply merge_left
+    dsimp [root] at lim;omega
+  have right {i : ℕ} (li : root+1≤ i) (lim : i<hi) : f i=(k+1)+values q (root+1) i := by
+    change atIndex (merge p q) (i-lo)=k+1+atIndex q (i-(root+1))
+    dsimp [root,hi] at li lim
+    rw [merge_right _ _ (by omega) (by omega)]
+    congr 2
+    dsimp [root];omega
+  have zero : f root=0 := by
+    change atIndex (merge p q) ((lo+k)-lo)=0
+    simpa using merge_root p q
+  have bound {i : ℕ} (li : lo≤ i) (lim : i<root) : values p lo i<k := by
+    have ik : i-lo<k := by dsimp [root] at lim;omega
+    simp only [values,atIndex,dif_pos ik]
+    exact Fin.isLt _
+  have decomp := split_test I d f (lo:=lo) (root:=root) (hi:=hi) (by dsimp [root];omega)
+    (by dsimp [root,hi];omega) (by
+      intro i li lim ne
+      rw [zero]
+      by_cases pre : i<root
+      · rw [left li pre];omega
+      · rw [right (by omega) lim];omega) (by
+      intro i j li ir rj high
+      rw [left li ir,right (by omega) high]
+      have := bound li ir
+      omega)
+  have a := valid_translate I (d || decide (I.mem root)) (f:=f) (g:=values p lo)
+    (l:=lo) (u:=root) (c:=1) (fun _ => left)
+  have b := valid_translate I d (f:=f) (g:=values q (root+1))
+    (l:=root+1) (u:=hi) (c:=k+1) (fun _ => right)
+  exact decomp.trans (and_congr_right (fun _ => and_congr a b))
+
+private abbrev Marks := Fin 3 → Range
+private abbrev Modes := Fin 3 → Bool
+
+private def descend (I : Marks) (m : Modes) (pos : ℕ) : Modes :=
+  fun j => m j || decide ((I j).mem pos)
+
+private def allowed (I : Marks) (m : Modes) (cut pos hi : ℕ) :=
+  cut≤pos ∧ ∀ j,guard (I j) (m j) pos hi
+
+private instance (I : Marks) (m : Modes) (cut pos hi : ℕ) : Decidable (allowed I m cut pos hi) := by
+  unfold allowed guard
+  infer_instance
+
+/-- The active marked intervals and the permissible position of the global
+minimum. Only the initial call uses a positive exclusion threshold. -/
+private def accepted (I : Marks) (m : Modes) (cut lo : ℕ) (p : Equiv.Perm (Fin k)) :=
+  Avoids312 p ∧ (∀ j,valid (I j) (m j) (values p lo) lo (lo+k)) ∧
+    ∀ i : Fin k,(p i).val=0 → cut≤lo+i.val
+
+private abbrev Words (I : Marks) (m : Modes) (cut lo k : ℕ) :=
+  {p : Equiv.Perm (Fin k) // accepted I m cut lo p}
+
+private theorem accepted_merge (I : Marks) (m : Modes) (cut lo : ℕ)
+    (p : Equiv.Perm (Fin k)) (q : Equiv.Perm (Fin l)) :
+    accepted I m cut lo (merge p q) ↔
+    allowed I m cut (lo+k) (lo+(k+1+l)) ∧
+    accepted I (descend I m (lo+k)) 0 lo p ∧ accepted I m 0 (lo+k+1) q := by
+  let z : Fin (k+1+l) := ⟨k,by omega⟩
+  have zero : ((merge p q) z).val=0 := (at_fin _ z).symm.trans (merge_root p q)
+  have unique (i : Fin (k+1+l)) (v : ((merge p q) i).val=0) : i=z :=
+    (merge p q).injective (Fin.ext (v.trans zero.symm))
+  constructor
+  · rintro ⟨av,check,lowest⟩
+    obtain ⟨avl,avr⟩ := (merge_avoids p q).mp av
+    have h (j : Fin 3) := (valid_merge p q (I j) (m j) lo).mp (check j)
+    refine ⟨⟨lowest z zero,fun j => (h j).1⟩,⟨avl,fun j => (h j).2.1,by intros;omega⟩,
+      avr,?_,by intros;omega⟩
+    intro j
+    simpa only [Nat.add_assoc] using (h j).2.2
+  · rintro ⟨⟨bound,guarded⟩,⟨al,pl,_⟩,⟨ar,pr,_⟩⟩
+    refine ⟨(merge_avoids p q).mpr ⟨al,ar⟩,?_,?_⟩
+    · intro j
+      refine (valid_merge p q (I j) (m j) lo).mpr ⟨guarded j,pl j,?_⟩
+      simpa only [Nat.add_assoc] using pr j
+    · intro i v
+      rw [unique i v]
+      exact bound
+
+private theorem fiber_count (I : Marks) (m : Modes) (cut lo k l : ℕ) :
+  Nat.card {p : Words I m cut lo (k+1+l) // atIndex p.val k=0} =
+    if allowed I m cut (lo+k) (lo+(k+1+l)) then
+      Nat.card (Words I (descend I m (lo+k)) 0 lo k) * Nat.card (Words I m 0 (lo+k+1) l) else 0 := by
+  classical
+  by_cases ok : allowed I m cut (lo+k) (lo+(k+1+l))
+  · rw [if_pos ok,←Nat.card_prod]
+    let makeBoth (t : Words I (descend I m (lo+k)) 0 lo k × Words I m 0 (lo+k+1) l) :
+        {p : Words I m cut lo (k+1+l) // atIndex p.val k=0} :=
+      ⟨⟨merge t.1.val t.2.val,(accepted_merge I m cut lo _ _).mpr ⟨ok,t.1.property,t.2.property⟩⟩,merge_root _ _⟩
+    have bij : Function.Bijective makeBoth := by
+      constructor
+      · intro a b eq
+        have same := congrArg (fun p : {p : Words I m cut lo (k+1+l) // atIndex p.val k=0} => p.val.val) eq
+        obtain ⟨left,right⟩ := merge_injective same
+        exact Prod.ext (Subtype.ext left) (Subtype.ext right)
+      · rintro ⟨⟨p,h⟩,min⟩
+        obtain ⟨a,b,eq⟩ := merge_exists p h.1 min
+        have props := (accepted_merge I m cut lo a b).mp (eq.symm ▸ h)
+        exact ⟨⟨⟨a,props.2.1⟩,⟨b,props.2.2⟩⟩,Subtype.ext (Subtype.ext eq)⟩
+    exact (Nat.card_congr (Equiv.ofBijective makeBoth bij)).symm
+  · rw [if_neg ok]
+    have empty : IsEmpty {p : Words I m cut lo (k+1+l) // atIndex p.val k=0} := ⟨by
+      rintro ⟨⟨p,h⟩,min⟩
+      obtain ⟨a,b,eq⟩ := merge_exists p h.1 min
+      exact ok ((accepted_merge I m cut lo a b).mp (eq.symm ▸ h)).1⟩
+    exact Nat.card_of_isEmpty
+
+private theorem state_zero (I : Marks) (m : Modes) (cut lo : ℕ) :
+    Nat.card (Words I m cut lo 0)=1 := by
+  let p : Words I m cut lo 0 := ⟨1,fun i => Fin.elim0 i,?_,fun i => Fin.elim0 i⟩
+  · let _ : Nonempty (Words I m cut lo 0) := ⟨p⟩
+    exact Nat.card_unique
+  · intro j
+    exact ⟨by intro i u v li iu uv lim;omega,by intro flag i u li iu lim;omega⟩
+
+private theorem state_step (I : Marks) (m : Modes) (cut lo n : ℕ) :
+    Nat.card (Words I m cut lo (n+1)) =
+    ∑ i : Fin (n+1),if allowed I m cut (lo+i.val) (lo+(n+1)) then
+      Nat.card (Words I (descend I m (lo+i.val)) 0 lo i.val) *
+        Nat.card (Words I m 0 (lo+i.val+1) (n-i.val)) else 0 := by
+  classical
+  let k (p : Words I m cut lo (n+1)) : Fin (n+1) := p.val.symm 0
+  rw [Nat.card_congr (Equiv.sigmaFiberEquiv k).symm,Nat.card_sigma]
+  apply Finset.sum_congr rfl
+  intro i _
+  have eqv : {p : Words I m cut lo (n+1) // k p=i} ≃
+      {p : Words I m cut lo (n+1) // atIndex p.val i.val=0} :=
+    Equiv.subtypeEquivRight (fun p => by
+      rw [at_fin]
+      change p.val.symm 0=i ↔ (p.val i).val=0
+      constructor
+      · rintro rfl
+        simp
+      · intro zero
+        exact p.val.injective (by rw [p.val.apply_symm_apply];exact (Fin.ext zero).symm))
+  rw [Nat.card_congr eqv]
+  have len : n+1=i.val+1+(n-i.val) := by have := i.isLt;omega
+  calc
+    _=Nat.card {p : Words I m cut lo (i.val+1+(n-i.val)) // atIndex p.val i.val=0} :=
+      congrArg (fun t => Nat.card {p : Words I m cut lo t // atIndex p.val i.val=0}) len
+    _=_ := by rw [fiber_count,←len]
+
+/-- Integer recurrence on a subinterval: three marked intervals,
+eight mode lists, and the two endpoints. -/
+def intervalCount (I : Fin 3 → Range) (n : ℕ) (m : Fin 3 → Bool) (cut lo : ℕ) : ℕ :=
+  match n with
+  | 0 => 1
+  | n+1 =>
+    ∑ i : Fin (n+1), if allowed I m cut (lo+i.val) (lo+(n+1)) then
+      intervalCount I i.val (descend I m (lo+i.val)) 0 lo *
+      intervalCount I (n-i.val) m 0 (lo+i.val+1) else 0
+termination_by n
+decreasing_by all_goals have := i.isLt;omega
+
+private theorem interval_correct (I : Marks) (n : ℕ) (m : Modes) (cut lo : ℕ) :
+    Nat.card (Words I m cut lo n)=intervalCount I n m cut lo := by
+  induction n using Nat.strong_induction_on generalizing m cut lo with
+  | h n ih =>
+    cases n with
+    | zero => rw [state_zero,intervalCount]
+    | succ n =>
+      rw [state_step,intervalCount]
+      apply Finset.sum_congr rfl
+      intro i _
+      by_cases take : allowed I m cut (lo+i.val) (lo+(n+1))
+      · rw [if_pos take,if_pos take,ih _ i.isLt,ih _ (show n-i.val<n+1 by omega)]
+      · simp [take]
+
+private theorem local_val (t : Equiv.Perm (Fin b)) (i : Fin b) : values t 0 i.val=(t i).val := by
+  simp [values,at_fin]
+
+private theorem prefix_test (t : Equiv.Perm (Fin b)) (l : ℕ) :
+    no231 ⟨0,l⟩ (values t 0) 0 b ↔ Avoids231Prefix t l := by
+  constructor
+  · intro ok i j k ij jk kl bad
+    apply ok i.val j.val k.val (Nat.zero_le _) ij jk k.isLt
+      ⟨Nat.zero_le _,by change i.val<l;have : i.val<k.val := lt_trans ij jk;omega⟩ ⟨Nat.zero_le _,kl⟩
+    simpa only [local_val,Fin.lt_def] using bad
+  · intro ok i j k _ ij jk kb _ ik bad
+    let fi : Fin b := ⟨i,by omega⟩
+    let fj : Fin b := ⟨j,by omega⟩
+    let fk : Fin b := ⟨k,kb⟩
+    apply ok fi fj fk ij jk ik.2
+    change values t 0 fk.val<values t 0 fi.val ∧ values t 0 fi.val<values t 0 fj.val at bad
+    simpa only [local_val,Fin.lt_def] using bad
+
+private theorem suffix_test {u b : ℕ} (t : Equiv.Perm (Fin b)) (ub : u≤b) :
+    no231 ⟨b-u,b⟩ (values t 0) 0 b ↔
+    ∀ i j k : Fin u,i<j → j<k →
+      ¬(t (suffixSlot ub k)<t (suffixSlot ub i) ∧ t (suffixSlot ub i)<t (suffixSlot ub j)) := by
+  constructor
+  · intro ok i j k ij jk bad
+    let a := suffixSlot ub i
+    let c := suffixSlot ub j
+    let e := suffixSlot ub k
+    have ac : a.val<c.val := Nat.add_lt_add_left ij (b-u)
+    have ce : c.val<e.val := Nat.add_lt_add_left jk (b-u)
+    apply ok a.val c.val e.val (Nat.zero_le _) ac ce e.isLt
+      ⟨by change b-u≤b-u+i.val;omega,a.isLt⟩ ⟨by change b-u≤b-u+k.val;omega,e.isLt⟩
+    change (t e<t a ∧ t a<t c) at bad
+    simpa only [local_val,Fin.lt_def] using bad
+  · intro ok i j k _ ij jk kb ik _ bad
+    have base : b-u≤ i := ik.1
+    let a : Fin u := ⟨i-(b-u),by omega⟩
+    let c : Fin u := ⟨j-(b-u),by omega⟩
+    let e : Fin u := ⟨k-(b-u),by omega⟩
+    have ai : (suffixSlot ub a).val=i := by change b-u+(i-(b-u))=i;omega
+    have cj : (suffixSlot ub c).val=j := by change b-u+(j-(b-u))=j;omega
+    have ek : (suffixSlot ub e).val=k := by change b-u+(k-(b-u))=k;omega
+    apply ok a c e (by change i-(b-u)<j-(b-u);omega) (by change j-(b-u)<k-(b-u);omega)
+    rw [←ai,←cj,←ek,local_val,local_val,local_val] at bad
+    exact bad
+
+/-- Three fixed half-open intervals for the short-core subword tests. -/
+def shortMarks (b u r : ℕ) : Fin 3 → Range := ![⟨0,b-u⟩,⟨b-u,b⟩,⟨0,r⟩]
+
+private theorem counted_iff {b u r : ℕ} (ub : u≤b) (t : Equiv.Perm (Fin b)) :
+  (ShortOrder ub t ∧ Eligible t r) ↔ accepted (shortMarks b u r) (fun _ => false) r 0 t := by
+  constructor
+  · rintro ⟨⟨av,p,q⟩,first,nomin⟩
+    refine ⟨av,?_,?_⟩
+    · intro j
+      rw [Nat.zero_add]
+      refine ⟨?_,by simp⟩
+      fin_cases j
+      · exact (prefix_test t (b-u)).mpr p
+      · exact (suffix_test t ub).mpr q
+      · exact (prefix_test t r).mpr first
+    · intro i v
+      by_contra h
+      exact nomin i (by omega) v
+  · rintro ⟨av,full,lowest⟩
+    have p := (full 0).1
+    have q := (full 1).1
+    have first := (full 2).1
+    simp only [Nat.zero_add] at p q first lowest
+    refine ⟨⟨av,(prefix_test t (b-u)).mp p,(suffix_test t ub).mp q⟩,(prefix_test t r).mp first,?_⟩
+    intro i ir zero
+    exact ir.not_ge (lowest i zero)
+
+/-- The short-core coefficient s(b,u,r) can be computed by an arithmetic
+recurrence on subintervals with three Boolean flags and no permutations. -/
+theorem short_order_count {b u : ℕ} (ub : u≤b) (r : ℕ) :
+    Nat.card (CountedOrders ub r)= intervalCount (shortMarks b u r) b (fun _ => false) r 0 := by
+  let e : CountedOrders ub r ≃ Words (shortMarks b u r) (fun _ => false) r 0 b :=
+    Equiv.subtypeEquivRight (counted_iff ub)
+  exact (Nat.card_congr e).trans (interval_correct _ _ _ _ _)
+
+open AllFamilies
+
+private abbrev shortFinite (b n : ℕ) : Fintype (shortTags b n) := by unfold shortTags indices;infer_instance
+private abbrev periodFinite (b n : ℕ) : Fintype (periodicTags b n) := by unfold periodicTags indices;infer_instance
+private abbrev longFinite (b n : ℕ) : Fintype (longTags b n) := by unfold longTags;infer_instance
+private abbrev halfFinite (n : ℕ) : Fintype (halfIndices n) := by unfold halfIndices;infer_instance
+
+/-- The executable contribution of the three kinds of core for one
+half-size and one remaining size. Divisibility and interval recurrences
+are the only tests. -/
+def coreCoefficient (b n : ℕ) : ℕ :=
+  let _ := shortFinite b n
+  let _ := periodFinite b n
+  let _ := longFinite b n
+  (∑ r : shortTags b n, intervalCount (shortMarks b (n-r.val.val.val) r.val.val.val)
+    b (fun _ => false) r.val.val.val 0) +
+  (∑ r : periodicTags b n, 2^(b-r.val.val.val-1)) +
+  ∑ q : longTags b n,(2^(b-1)+(EqualBlocks.widths b (q.val.val+1)).card)
+
+private theorem coefficient_eq (b n : ℕ) : coefficient b n=coreCoefficient b n := by
+  unfold coefficient coreCoefficient
+  simp only [short_order_count]
+
+/-- The number of indecomposable shuffles of size n+1, using only
+natural-number arithmetic. -/
+def headNumber (n : ℕ) : ℕ :=
+  let _ := halfFinite n
+  2^((n+1)/3)+∑ b : halfIndices n,coreCoefficient b.val.val (n+1-3*b.val.val)
+
+private theorem head_eq (n : ℕ) : headCount n=headNumber n := by
+  unfold headCount headNumber
+  simp only [coefficient_eq]
+
+/-- The permutation-free count, including the empty shuffle. -/
+def count (n : ℕ) : ℕ :=
+  match n with
+  | 0 => 1
+  | n+1 => ∑ j : Fin (n+1),headNumber j.val * (if n=j.val then 1 else 2^(n-j.val-1))
+
+/-- For every n, the finite integer recurrence counts exactly the
+permutations of Fin n avoiding classical 312 whose square avoids 132. -/
+theorem count_correct (n : ℕ) : Nat.card (GoodDeck n)=count n := by
+  cases n with
+  | zero => exact actual_empty
+  | succ n => simpa only [count,head_eq] using AllFamilies.unrestricted_count n
+
+end ShortMiddleDP
+#print axioms ShortMiddleDP.short_order_count
+#print axioms ShortMiddleDP.count_correct
+
 end SquareAvoids132

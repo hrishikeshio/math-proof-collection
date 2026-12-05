@@ -6,6 +6,8 @@ The Lean development counts actual permutations of `Fin n`. In the initial permu
 
 ## Formal results
 
+`SquareAvoids132.ShortMiddleDP.count_correct` proves that the integer recurrence `ShortMiddleDP.count n` equals the number of qualifying permutations for every size, including zero. The recurrence splits an interval at its least card, multiplies the counts on the two shorter intervals and adds the possible splits. Three Boolean flags track which marked intervals must decrease. No step enumerates permutations. At sizes 10 through 14 the counts are 849, 1704, 3420, 6863 and 13742. [Lean source](Enumeration.lean)
+
 `SquareAvoids132.unrestricted_finite_pair_sum` gives an exact finite count at every positive size. Its summands involve two strictly shorter permutations and tests on a word formed from them. For an indecomposable component of size N, the contribution from first cards a with 2(N−a) ≤ a is 2 raised to ⌊N/3⌋. For every remaining component, the first card is 2b. Its other parameters satisfy 3b < N, 0 ≤ r < b, and u = N−3b−r ≥ 0. The two shorter permutations have sizes u and b. `LongCode.realize_injective` and `LongCode.realize_range` prove that every valid pair produces one such component and every component has exactly one representation. [Lean source](Enumeration.lean)
 
 Further verified statements in the namespace `SquareAvoids132` include the following.

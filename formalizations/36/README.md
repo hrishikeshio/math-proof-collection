@@ -25,6 +25,8 @@ Lean checks equality of the two mixtures at every point of the ambient coordinat
 
 ## Verification
 
+For generalized Dirichlet and Beta–Liouville mixtures, `all_sizes_nonidentifiable` proves the answer for every $J\ge3$ using equality of probability measures. The predicate `Identifiable` quantifies over all positive, normalized mixtures with fewer than $J$ distinct parameter vectors. It asks whether equality of their observed laws forces a relabeling that preserves both parameters and weights. The proof gives two mixtures, each with two components and weights $3/5$ and $2/5$. The four component laws are pairwise distinct. Applying the first-coordinate map in the generalized Dirichlet model, or the sum-of-coordinates map in the Beta–Liouville model, recovers the original scalar beta law and proves that distinctness.
+
 [TwoComponentMixtures.lean](TwoComponentMixtures.lean) imports mathlib’s actual normalized beta densities and probability measures. The project pins Lean 4.33.1 and mathlib revision `0df444a360eaa60ab8c11dca51a86af692955474`. With Lean’s `elan` tool manager available, open this directory and run:
 
 ```sh
@@ -32,4 +34,4 @@ lake exe cache get
 lake --wfail build
 ```
 
-The manifest records the transitive revisions. The local verification used the same nine revisions from the workspace cache, with the workspace processor limit applied. On 5 December 2026, `lake --wfail build` completed with exit code 0. All eight printed axiom reports listed only `propext`, `Classical.choice` and `Quot.sound`. There is no verified Left to Solve ID for the exact small-mixture question.
+The manifest records the transitive revisions. On 5 December 2026, `lake --wfail build` completed with exit code 0. All twelve printed axiom reports listed only `propext`, `Classical.choice` and `Quot.sound`. There is no verified Left to Solve ID for the exact small-mixture question.
