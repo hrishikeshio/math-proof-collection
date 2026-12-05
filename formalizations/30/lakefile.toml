@@ -1,0 +1,12 @@
+name = "von_mises_preservers"
+version = "1.0.0"
+defaultTargets = ["VonMisesGeneral"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "VonMisesGeneral"
+roots = ["VonMises", "VonMisesConditional", "VonMisesChord", "VonMisesGeneral"]
