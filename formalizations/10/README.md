@@ -15,7 +15,9 @@ Further verified statements in the namespace `SquareAvoids132` include the follo
 - `Middle.periodic_middle_test` characterizes the long middles with a minimum in the initial block by two layered permutations whose overlapping subwords have the same relative order.
 - `strict_high_generating_function` proves the first rational summand of the released formula. `unrestricted_generating_function_from_heads` proves (1−2x)C = (1−x)D for the nonempty counting series of all admissible permutations and their indecomposable members, respectively.
 
-The manuscript also evaluates the finite count as a rational function minus a Lambert series. The local Lean proof still needs the enumeration of the periodic family, the classification and counts of the two longer-head families, and the series arithmetic to establish that particular expression. [Released counting formula](../../archer-bourne-chains/unrestricted-square-enumeration.md)
+`SquareAvoids132.AllFamilies.unrestricted_count` gives the refined count for every positive size. For each possible length of the first block, it counts the short, periodic and long middle cases separately. Only the short case still sums over smaller permutations. It tests the relative order of two subwords of one permutation. The other cases contribute powers of two and counts of divisors satisfying explicit inequalities. The theorem `AllFamilies.coefficient_correct` proves the counts exhaust all possibilities without overlap. [Lean source](Enumeration.lean)
+
+`EqualBlocks.family_generating_function` verifies the Lambert-series contribution from the equal-block family. The manuscript also simplifies the short-middle sum and combines the terms into a single expression. That final simplification is still under formal verification. [Released counting formula](../../archer-bourne-chains/unrestricted-square-enumeration.md)
 
 ## Reproduce
 

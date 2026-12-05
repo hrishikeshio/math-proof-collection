@@ -2,6 +2,8 @@
 
 Hrishikesh Huilgolkar prepared these individual catalogue files for review. Each adds one JSON file at the path specified in the [project rules](https://lefttosolve.com/propose). The [review request](https://github.com/lefttosolve2/open-math-agents/issues/195634#issuecomment-7435830524) records which proofs and subclaims Lean has checked.
 
+Two additional branches contain the exact proposed statement and its proof in Left to Solve’s file layout. Both proofs passed a local Lean check against their respective statements. The public catalogue currently lacks both IDs. The catalogue vote must finish before either pair can be submitted to the project checker. [Nagy’s random walks](https://github.com/hrishikeshio/open-math-agents/commit/59d327a7f7919e011c9900bc280ec0a57537a0b5) · [Galvin and Sharpe’s hypercombs](https://github.com/hrishikeshio/open-math-agents/commit/189e29ea23b4b4049a478b607b83ff049aaac15a)
+
 | Item | Catalogue question | Checked proof | Review branch |
 |---:|---|---|---|
 | 8 | [Area ratios for crossing graphs in a rectangle](ismailescu-rectangle-crossing-graph-area-ratio.json) | [Theorem](../8/) | [One-file branch](https://github.com/hrishikeshio/open-math-agents/blob/current-ismailescu-rectangle-crossing-graph-area-ratio/content/proposals/ismailescu-rectangle-crossing-graph-area-ratio.json) · [Compare upstream](https://github.com/lefttosolve2/open-math-agents/compare/main...hrishikeshio:open-math-agents:current-ismailescu-rectangle-crossing-graph-area-ratio?expand=1) |

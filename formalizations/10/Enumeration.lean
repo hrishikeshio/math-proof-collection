@@ -3285,4 +3285,3419 @@ theorem periodic_middle_test (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b)) (
 
 end Middle
 #print axioms Middle.periodic_middle_test
+
+namespace Layers
+
+/-- An ascent of a layered permutation separates the entire interval on
+its left from the entire interval on its right. -/
+theorem across_ascent {m : ℕ} {p : Equiv.Perm (Fin m)} (layers : Layered p)
+    {i j x y : Fin m} (ij : i<j) (rise : p i<p j) (xi : x≤ i) (jy : j≤y) : p x<p y := by
+  have iy : p i<p y := by
+    rcases jy.eq_or_lt with eq|lt
+    · simpa only [←eq] using rise
+    · rcases lt_trichotomy (p y) (p i) with lo|eq|hi
+      · exact False.elim (layers.2 i j y ij lt ⟨lo,rise⟩)
+      · exact False.elim ((ij.trans lt).ne (p.injective eq).symm)
+      · exact hi
+  rcases xi.eq_or_lt with eq|lt
+  · simpa only [eq] using iy
+  · rcases lt_trichotomy (p x) (p y) with hi|eq|lo
+    · exact hi
+    · exact False.elim ((lt.trans (ij.trans_le jy)).ne (p.injective eq))
+    · exact False.elim (layers.1 x i y lt (ij.trans_le jy) ⟨iy,lo⟩)
+
+def Ascent {m : ℕ} (p : Equiv.Perm (Fin m)) (k : ℕ) : Prop :=
+  ∃ x y : Fin m, x.val=k ∧ y.val=k+1 ∧ p x<p y
+
+private theorem find_ascent {m : ℕ} (p : Equiv.Perm (Fin m)) {i j : Fin m}
+    (ij : i<j) (up : p i<p j) : ∃ k : ℕ, i.val≤k ∧ k<j.val ∧ Ascent p k := by
+  by_contra! none
+  have down (a : ℕ) (bounds : i.val≤a ∧ a≤j.val) :
+      ∀ x : Fin m, x.val=a → p x≤p i := by
+    induction a with
+    | zero =>
+      intro x hx
+      have eq : x=i := Fin.ext (by omega)
+      rw [eq]
+    | succ a ih =>
+      intro x hx
+      by_cases same : a+1=i.val
+      · have eq : x=i := Fin.ext (by omega)
+        rw [eq]
+      · let v : Fin m := ⟨a,by have := x.isLt;omega⟩
+        have prev := ih ⟨by omega,by omega⟩ v rfl
+        have notRise : ¬ p v<p x := fun r => none a (by omega) (by omega) ⟨v,x,rfl,hx,r⟩
+        exact (le_of_not_gt notRise).trans prev
+  exact up.not_ge (down j.val ⟨ij.le,le_rfl⟩ j rfl)
+
+/-- The entire relative order is read from the consecutive ascent flags. -/
+theorem between_iff {m : ℕ} {p : Equiv.Perm (Fin m)} (layers : Layered p)
+    {i j : Fin m} (ij : i<j) :
+    p i<p j ↔ ∃ k : ℕ, i.val≤k ∧ k<j.val ∧ Ascent p k := by
+  refine ⟨find_ascent p ij,?_⟩
+  rintro ⟨k,ik,kj,x,y,hx,hy,rise⟩
+  apply across_ascent layers (show x.val<y.val by omega) rise
+  · exact show i.val≤x.val by omega
+  · exact show y.val≤j.val by omega
+
+private theorem all_order_of_forward {m n l : ℕ} {f : Fin m → Fin n} {g : Fin m → Fin l}
+    (fi : Function.Injective f) (gi : Function.Injective g)
+    (h : ∀ i j, i<j → (f i<f j ↔ g i<g j)) (i j : Fin m) : f i<f j ↔ g i<g j := by
+  rcases lt_trichotomy i j with ij|eq|ji
+  · exact h _ _ ij
+  · rw [eq];simp
+  · have same := h _ _ ji
+    have fd := fi.ne ji.ne
+    have gd := gi.ne ji.ne
+    simpa only [not_lt,le_iff_lt_or_eq,Eq.comm (a:=f i) (b:=f j),Eq.comm (a:=g i) (b:=g j),
+      fd,gd,or_false] using same.not
+
+private def boundaryFlags {m : ℕ} (p : Equiv.Perm (Fin m)) (k : Fin (m-1)) : Bool :=
+  decide ((p ⟨k.val,by omega⟩).val<(p ⟨k.val+1,by have := k.isLt;omega⟩).val)
+
+private theorem asc_at {m : ℕ} (p : Equiv.Perm (Fin m)) (k : Fin (m-1)) :
+    Ascent p k.val ↔ boundaryFlags p k=true := by
+  simp only [boundaryFlags,decide_eq_true_eq]
+  constructor
+  · rintro ⟨x,y,ex,ey,up⟩
+    have e1 : x=⟨k.val,by omega⟩ := Fin.ext ex
+    have e2 : y=⟨k.val+1,by have := k.isLt;omega⟩ := Fin.ext ey
+    exact show (p _).val<(p _).val from (show p _<p _ from e1 ▸ e2 ▸ up)
+  · intro rise;exact ⟨_,_,rfl,rfl,rise⟩
+
+theorem flags_injective {m : ℕ} (p q : Equiv.Perm (Fin m)) (lp : Layered p) (lq : Layered q)
+    (eq : boundaryFlags p=boundaryFlags q) : p=q := by
+  apply compare_ext
+  apply all_order_of_forward p.injective q.injective
+  intro i j ij
+  rw [between_iff lp ij,between_iff lq ij]
+  apply exists_congr
+  intro k
+  apply and_congr_right
+  intro _
+  apply and_congr_right
+  intro kj
+  let v : Fin (m-1) := ⟨k,by have := j.isLt;omega⟩
+  exact (asc_at p v).trans (eq ▸ (asc_at q v).symm)
+
+private theorem layered_card (m : ℕ) : Nat.card {p : Equiv.Perm (Fin m) // Layered p}=2^(m-1) := by
+  let e := Equiv.subtypeEquivRight (fun p : Equiv.Perm (Fin m) => layered_iff_involution p)
+  rw [Nat.card_congr e]
+  cases m with
+  | zero => simpa using tail_empty
+  | succ m => simpa using tail_count m
+
+/-- A layered permutation exists for each choice of adjacent ascent
+flags, uniquely, including when the length is zero or one. -/
+theorem flags_bijective (m : ℕ) : Function.Bijective
+    (fun p : {s : Equiv.Perm (Fin m) // Layered s} => boundaryFlags p.val) := by
+  classical
+  let f := fun p : {s : Equiv.Perm (Fin m) // Layered s} => boundaryFlags p.val
+  have inj : Function.Injective f := fun x y eq => Subtype.ext (flags_injective _ _ x.property y.property eq)
+  have card : Fintype.card {s : Equiv.Perm (Fin m) // Layered s}=Fintype.card (Fin (m-1) → Bool) := by
+    rw [←Nat.card_eq_fintype_card,layered_card,Fintype.card_fun,Fintype.card_fin,Fintype.card_bool]
+  exact (Fintype.bijective_iff_injective_and_card f).mpr ⟨inj,card⟩
+
+end Layers
+#print axioms Layers.flags_bijective
+
+namespace Periodic
+open Layers
+variable {u b : ℕ}
+
+private theorem layered_sum (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b)) (gl : Layered g) (tl : Layered t) :
+    Layered (directSum g t) := by
+  apply (layered_iff_involution _).mpr
+  exact (tail_directSum_iff g t).mpr ⟨(layered_iff_involution g).mp gl,(layered_iff_involution t).mp tl⟩
+
+private theorem asc_compare {m : ℕ} (p : Equiv.Perm (Fin m)) (k : ℕ) (h : k+1<m) :
+    Ascent p k ↔ (p ⟨k,by omega⟩).val<(p ⟨k+1,h⟩).val := by
+  constructor
+  · rintro ⟨i,j,hi,hj,up⟩
+    have e1 : i=⟨k,by omega⟩ := Fin.ext hi
+    have e2 : j=⟨k+1,h⟩ := Fin.ext hj
+    exact show (p _).val<(p _).val from (show p _<p _ from e1 ▸ e2 ▸ up)
+  · intro rise;exact ⟨_,_,rfl,rfl,rise⟩
+
+private theorem asc_left (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (k : ℕ) (h : k+1<u) : Ascent (directSum g t) k ↔ Ascent g k := by
+  rw [asc_compare _ _ (show k+1<u+b by omega),asc_compare _ _ h]
+  rw [Middle.inLeft _ _ _ (show k<u by omega),Middle.inLeft _ _ _ h]
+
+private theorem asc_boundary (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (uPos : 0<u) (bPos : 0<b) : Ascent (directSum g t) (u-1) := by
+  apply (asc_compare _ _ (show u-1+1<u+b by omega)).mpr
+  rw [Middle.inLeft _ _ _ (show u-1<u by omega),Middle.inRight _ _ _ (show u≤u-1+1 by omega)]
+  omega
+
+private theorem asc_right (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (k : ℕ) (h : k+1<b) : Ascent (directSum g t) (u+k) ↔ Ascent t k := by
+  rw [asc_compare _ _ (show u+k+1<u+b by omega),asc_compare _ _ h,
+    Middle.inRight _ _ _ (show u≤u+k by omega),Middle.inRight _ _ _ (show u≤u+k+1 by omega)]
+  simp only [Nat.add_sub_cancel_left,Nat.add_assoc,Nat.add_lt_add_iff_left]
+
+def Overlap (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b)) : Prop :=
+  ∀ k : ℕ, k+1<u → (Ascent g k ↔ Ascent (directSum g t) (b+k))
+
+private theorem order_iff_overlap (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (gl : Layered g) (tl : Layered t) :
+    (∀ i j : Fin u, g i<g j ↔ directSum g t (Middle.offset b i)<directSum g t (Middle.offset b j)) ↔
+    Overlap g t := by
+  constructor
+  · intro ord k h
+    rw [asc_compare _ _ h,asc_compare _ _ (show b+k+1<u+b by omega)]
+    simpa only [Middle.offset,Fin.lt_def,Nat.add_assoc] using ord ⟨k,by omega⟩ ⟨k+1,h⟩
+  · intro overlap
+    apply Layers.all_order_of_forward g.injective
+      ((directSum g t).injective.comp (show Function.Injective (Middle.offset (u:=u) b) from by
+        intro x y eq
+        have v := congrArg Fin.val eq
+        change b+x.val=b+y.val at v
+        exact Fin.ext (by omega)))
+    intro i j ij
+    simp only [Function.comp_apply]
+    rw [between_iff gl ij,between_iff (layered_sum g t gl tl)
+      (show (Middle.offset b i).val<(Middle.offset b j).val from Nat.add_lt_add_left (show i.val<j.val from ij) _)]
+    constructor
+    · rintro ⟨k,ik,kj,asc⟩
+      exact ⟨b+k,show b+i.val≤b+k by omega,show b+k<b+j.val by omega,(overlap k (by omega)).mp asc⟩
+    · rintro ⟨k,ik,kj,asc⟩
+      change b+i.val≤k at ik
+      change k<b+j.val at kj
+      refine ⟨k-b,by omega,by omega,(overlap (k-b) (by omega)).mpr ?_⟩
+      rwa [show b+(k-b)=k by omega]
+
+private def flag (bp : 0<b) (t : Equiv.Perm (Fin b)) (u k : ℕ) : Bool :=
+  if _small : k+1<u then flag bp t u (k+b)
+  else if k+1=u then true
+  else if h : k-u<b-1 then Layers.boundaryFlags t ⟨k-u,h⟩ else false
+termination_by u-k
+decreasing_by omega
+
+private theorem flag_shift (bp : 0<b) (t : Equiv.Perm (Fin b)) (k : ℕ) (small : k+1<u) :
+    flag bp t u k=flag bp t u (b+k) := by
+  rw [flag,dif_pos small,Nat.add_comm k b]
+
+private theorem flag_at (bp : 0<b) (t : Equiv.Perm (Fin b)) (uPos : 0<u) :
+    flag bp t u (u-1)=true := by rw [flag];simp [show u-1+1=u by omega]
+
+private theorem flag_after (bp : 0<b) (t : Equiv.Perm (Fin b)) (k : ℕ) (small : k+1<b) :
+    flag bp t u (u+k)=true ↔ Ascent t k := by
+  rw [flag]
+  simp only [show ¬u+k+1<u by omega,show u+k+1≠u by omega,if_false,
+    Nat.add_sub_cancel_left,show k<b-1 by omega,dif_pos]
+  exact (Layers.asc_at t ⟨k,by omega⟩).symm
+
+private theorem whole_word (bp : 0<b) (uPos : 0<u) (t : Equiv.Perm (Fin b)) (g : Equiv.Perm (Fin u))
+    (input : ∀ k, k+1<u → (Ascent g k ↔ flag bp t u k=true)) (k : ℕ) (allow : k+1<u+b) :
+    Ascent (directSum g t) k ↔ flag bp t u k=true := by
+  by_cases left : k+1<u
+  · exact (asc_left g t k left).trans (input k left)
+  by_cases mid : k+1=u
+  · have last : k=u-1 := by omega
+    subst k
+    exact iff_of_true (asc_boundary _ _ uPos bp) (flag_at _ _ uPos)
+  · obtain ⟨j,eq⟩ : ∃ j,k=u+j := ⟨k-u,by omega⟩
+    subst k
+    exact (asc_right g t j (by omega)).trans (flag_after bp t j (by omega)).symm
+
+private theorem flags_forced (bp : 0<b) (uPos : 0<u) (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (ov : Overlap g t) (k : ℕ) (avail : k+1<u+b) :
+    Ascent (directSum g t) k ↔ flag bp t u k=true := by
+  by_cases small : k+1<u
+  · rw [asc_left _ _ _ small,ov k small,flag_shift bp t k small]
+    exact flags_forced bp uPos g t ov (b+k) (by omega)
+  by_cases mid : k+1=u
+  · have last : k=u-1 := by omega
+    subst k
+    exact iff_of_true (asc_boundary _ _ uPos bp) (flag_at _ _ uPos)
+  · obtain ⟨j,eq⟩ : ∃ j,k=u+j := ⟨k-u,by omega⟩
+    subst k
+    exact (asc_right g t j (by omega)).trans (flag_after bp t j (by omega)).symm
+termination_by u-k
+decreasing_by omega
+
+private theorem initial_rise (bp : 0<b) (bu : b≤u) (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (ov : Overlap g t) : ∃ k, k<b ∧ Ascent (directSum g t) k := by
+  have step (k : ℕ) (ku : k<u) (h : Ascent (directSum g t) k) :
+      ∃ j, j<b ∧ Ascent (directSum g t) j := by
+    induction k using Nat.strong_induction_on with
+    | h k ih =>
+      by_cases small : k<b
+      · exact ⟨k,small,h⟩
+      have prev : k-b+1<u := by omega
+      apply ih (k-b) (by omega) (by omega)
+      apply (asc_left _ _ _ prev).mpr
+      apply (ov _ prev).mpr
+      rwa [show b+(k-b)=k by omega]
+  exact step (u-1) (by omega) (asc_boundary _ _ (by omega) bp)
+
+private theorem first_minimum (bp : 0<b) (bu : b≤u) (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (gl : Layered g) (tl : Layered t) (ov : Overlap g t) :
+    ∃ i : Fin b, (directSum g t (Middle.start u i)).val=0 := by
+  obtain ⟨k,kb,i,j,ik,jk,rise⟩ := initial_rise bp bu g t ov
+  let z := (directSum g t).symm (⟨0,by omega⟩ : Fin (u+b))
+  have zero : (directSum g t z).val=0 := congrArg Fin.val ((directSum g t).apply_symm_apply _)
+  have before : z.val≤k := by
+    by_contra! lost
+    have low := across_ascent (layered_sum g t gl tl) (show i.val<j.val by omega) rise le_rfl
+      (show j.val≤z.val by omega)
+    exact (Nat.not_lt_zero _) (zero ▸ (show (directSum g t i).val<(directSum g t z).val from low))
+  exact ⟨⟨z.val,by omega⟩,zero⟩
+
+def EarlyMinimum (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b)) : Prop :=
+  ∃ i : Fin b, (directSum g t (Middle.start u i)).val=0
+
+/-- The periodic family has exactly one initial standardized block for
+every layered terminal permutation of size b at every u ≥ b. -/
+theorem exactly_once (bp : 0<b) (bu : b≤u) (t : Equiv.Perm (Fin b)) :
+    (∃! g : Equiv.Perm (Fin u), Good (Middle.frame b (directSum g t)) ∧ EarlyMinimum g t) ↔ Layered t := by
+  constructor
+  · rintro ⟨g,⟨base,early⟩,_⟩
+    exact ((Middle.periodic_middle_test g t bu early).mp base).2.1
+  · intro tl
+    obtain ⟨⟨g,gl⟩,eq⟩ := (Layers.flags_bijective u).surjective (fun k => flag bp t u k.val)
+    have input (k : ℕ) (small : k+1<u) : Ascent g k ↔ flag bp t u k=true := by
+      let v : Fin (u-1) := ⟨k,by omega⟩
+      exact (Layers.asc_at g v).trans (by rw [show Layers.boundaryFlags g v=flag bp t u k from congrFun eq v])
+    have ov : Overlap g t := by
+      intro k small
+      rw [input k small,flag_shift bp t k small,whole_word bp (by omega) t g input _ (by omega)]
+    have early := first_minimum bp bu g t gl tl ov
+    refine ⟨g,⟨(Middle.periodic_middle_test g t bu early).mpr ⟨gl,tl,
+      (order_iff_overlap _ _ gl tl).mpr ov⟩,early⟩,?_⟩
+    rintro q ⟨base,minq⟩
+    obtain ⟨ql,_,ord⟩ := (Middle.periodic_middle_test q t bu minq).mp base
+    have qov := (order_iff_overlap q t ql tl).mp ord
+    apply Layers.flags_injective q g ql gl
+    funext v
+    have small : v.val+1<u := by have := v.isLt;omega
+    have same := (asc_left q t v.val small).symm.trans (flags_forced bp (by omega) q t qov v.val (by omega))
+    apply Bool.eq_iff_iff.mpr
+    exact (Layers.asc_at q v).symm.trans (same.trans ((input v.val small).symm.trans (Layers.asc_at g v)))
+
+end Periodic
+#print axioms Periodic.exactly_once
+
+namespace Layers
+variable {b r : ℕ}
+
+/-- For a layered terminal order the least label occurs at the end of
+the first layer. Omitting it from r selected sites fixes r ascent flags. -/
+theorem eligible_iff_initial_flags (rb : r<b) (t : Equiv.Perm (Fin b)) (tl : Layered t) :
+    Middle.Eligible t r ↔ ∀ k : Fin (b-1), k.val<r → boundaryFlags t k=false := by
+  constructor
+  · intro ok k kr
+    cases flagEq : boundaryFlags t k with
+    | false => rfl
+    | true =>
+      obtain ⟨i,j,ik,jk,rise⟩ := (asc_at t k).mpr flagEq
+      let low := t.symm (⟨0,by omega⟩ : Fin b)
+      have zero : (t low).val=0 := congrArg Fin.val (t.apply_symm_apply _)
+      have before : k.val<low.val := by
+        by_contra! beyond
+        exact ok.2 _ (by omega) zero
+      have down := across_ascent tl (show i.val<j.val by omega) rise le_rfl (show j.val≤low.val by omega)
+      change (t i).val<(t low).val at down
+      omega
+  · intro flags
+    refine ⟨fun i j k ij jk _ => tl.2 i j k ij jk,?_⟩
+    intro i ir zero
+    let v : Fin b := ⟨i.val+1,by omega⟩
+    have distinct : t i≠t v := t.injective.ne (fun eq => (show i.val≠i.val+1 by omega) (congrArg Fin.val eq))
+    have positive : (t v).val≠0 := fun e => distinct (Fin.ext (zero.trans e.symm))
+    let k : Fin (b-1) := ⟨i.val,by omega⟩
+    have rise : Ascent t k.val := ⟨i,v,rfl,rfl,show (t i).val<(t v).val by omega⟩
+    have fail := flags k ir
+    rw [(asc_at t k).mp rise] at fail
+    contradiction
+
+def MarkedLayers (b r : ℕ) := {t : Equiv.Perm (Fin b) // Layered t ∧ Middle.Eligible t r}
+
+private def suffixFlag (_rb : r<b) (j : Fin (b-r-1)) : Fin (b-1) := ⟨r+j.val,by omega⟩
+private def padded (_rb : r<b) (w : Fin (b-r-1) → Bool) (k : Fin (b-1)) : Bool :=
+  if k.val<r then false else if h : k.val-r<b-r-1 then w ⟨k.val-r,h⟩ else false
+
+theorem marked_layer_count (rb : r<b) : Nat.card (MarkedLayers b r)=2^(b-r-1) := by
+  classical
+  let f (p : MarkedLayers b r) (j : Fin (b-r-1)) := boundaryFlags p.val (suffixFlag rb j)
+  have bij : Function.Bijective f := by
+    constructor
+    · intro x y eq
+      apply Subtype.ext
+      apply flags_injective _ _ x.property.1 y.property.1
+      funext i
+      by_cases early : i.val<r
+      · rw [(eligible_iff_initial_flags rb _ x.property.1).mp x.property.2 i early,
+          (eligible_iff_initial_flags rb _ y.property.1).mp y.property.2 i early]
+      · let j : Fin (b-r-1) := ⟨i.val-r,by have := i.isLt;omega⟩
+        have jv : suffixFlag rb j=i := Fin.ext (show r+(i.val-r)=i.val by omega)
+        exact jv ▸ congrFun eq j
+    · intro w
+      obtain ⟨⟨t,tl⟩,eq⟩ := (flags_bijective b).surjective (padded rb w)
+      have same (k : Fin (b-1)) : boundaryFlags t k=padded rb w k := congrFun eq k
+      have el := (eligible_iff_initial_flags rb t tl).mpr (fun k small => by rw [same];simp [padded,small])
+      refine ⟨⟨t,tl,el⟩,?_⟩
+      funext j
+      change boundaryFlags t (suffixFlag rb j)=w j
+      rw [same]
+      simp [padded,suffixFlag,j.isLt]
+  rw [Nat.card_congr (Equiv.ofBijective f bij),Nat.card_eq_fintype_card,
+    Fintype.card_fun,Fintype.card_bool,Fintype.card_fin]
+
+end Layers
+#print axioms Layers.marked_layer_count
+
+namespace Periodic
+variable {b u r : ℕ}
+
+def MarkedPairs (b u r : ℕ) := {z : Equiv.Perm (Fin u) × Equiv.Perm (Fin b) //
+  Good (Middle.frame b (directSum z.1 z.2)) ∧ EarlyMinimum z.1 z.2 ∧ Middle.Eligible z.2 r}
+
+/-- At each retained size and for each r, the exact contribution is
+two raised to b−r−1, as in the second middle family of item 10. -/
+theorem contribution (rb : r<b) (bu : b≤u) : Nat.card (MarkedPairs b u r)=2^(b-r-1) := by
+  classical
+  have bp : 0<b := by omega
+  let f (q : MarkedPairs b u r) : Layers.MarkedLayers b r :=
+    ⟨q.val.2,((Middle.periodic_middle_test _ _ bu q.property.2.1).mp q.property.1).2.1,q.property.2.2⟩
+  have bij : Function.Bijective f := by
+    constructor
+    · rintro ⟨⟨g,t⟩,base,min,ok⟩ ⟨⟨g',t'⟩,base',min',ok'⟩ eq
+      have te : t=t' := congrArg Subtype.val eq
+      subst t'
+      have tl := ((Middle.periodic_middle_test g t bu min).mp base).2.1
+      have same := ((exactly_once bp bu t).mpr tl).unique ⟨base,min⟩ ⟨base',min'⟩
+      change g=g' at same
+      subst g'
+      rfl
+    · rintro ⟨t,tl,ok⟩
+      obtain ⟨g,⟨base,min⟩,_⟩ := (exactly_once bp bu t).mpr tl
+      exact ⟨⟨(g,t),base,min,ok⟩,rfl⟩
+  rw [Nat.card_congr (Equiv.ofBijective f bij),Layers.marked_layer_count rb]
+
+end Periodic
+#print axioms Periodic.contribution
+
+namespace Periodic
+
+private noncomputable def progression (step : ℕ) (weight : ℤ) : PowerSeries ℤ :=
+  PowerSeries.mk fun n => if step ∣ n then weight^(n/step) else 0
+
+private theorem progression_identity {d : ℕ} (hd : 0<d) (a : ℤ) :
+    (1-PowerSeries.C a*PowerSeries.X^d)*progression d a=1 := by
+  rw [sub_mul,one_mul,mul_assoc]
+  apply PowerSeries.ext
+  intro n
+  simp only [map_sub,PowerSeries.coeff_C_mul,PowerSeries.coeff_X_pow_mul',
+    progression,PowerSeries.coeff_mk,PowerSeries.coeff_one]
+  by_cases zero : n=0
+  · subst n
+    simp [show ¬d≤0 by omega]
+  by_cases small : n<d
+  · have notDiv : ¬d ∣ n := fun eq => small.not_ge (Nat.le_of_dvd (by omega) eq)
+    simp [small.not_ge,notDiv,zero]
+  · obtain ⟨k,rfl⟩ : ∃ k,n=k+d := ⟨n-d,by omega⟩
+    simp only [Nat.dvd_add_self_right,Nat.add_div_right _ hd,show d≤k+d by omega,if_true,
+      Nat.add_sub_cancel,zero,if_false,pow_succ]
+    by_cases divides : d ∣ k <;> simp [divides,mul_comm]
+
+/-- A triple of nonnegative indices gives precisely one size triple
+for the periodically layered family, including its boundary cases.
+The total size is 4+4j+5r+s. -/
+theorem reindex_size (j r s : ℕ) :
+    let b:=r+j+1
+    let u:=b+s
+    3*b+u+r=4+4*j+5*r+s ∧ Nat.card (MarkedPairs b u r)=2^j := by
+  dsimp only
+  refine ⟨by omega,?_⟩
+  rw [contribution (by omega) (by omega),show r+j+1-r-1=j by omega]
+
+theorem inverse_reindex {b u r : ℕ} (rb : r<b) (bu : b≤u) :
+    r+(b-r-1)+1=b ∧ b+(u-b)=u := by omega
+
+/-- Ordinary generating function of the actual marked permutation pairs.
+The outer antidiagonal records the free excess s, the inner one records
+4j and 5r. Their divisibility tests enforce the two integer indices. -/
+noncomputable def series : PowerSeries ℤ := PowerSeries.mk fun n =>
+  if 4≤n then
+    ∑ v ∈ Finset.antidiagonal (n-4),
+      ∑ w ∈ Finset.antidiagonal v.2,
+        if 4 ∣ w.1 ∧ 5 ∣ w.2 then
+          let b := w.2/5+w.1/4+1
+          (Nat.card (MarkedPairs b (b+v.1) (w.2/5)) : ℤ)
+        else 0
+  else 0
+
+private theorem series_product :
+    series=PowerSeries.X^4*(progression 1 1*(progression 4 2*progression 5 1)) := by
+  apply PowerSeries.ext
+  intro n
+  rw [series,PowerSeries.coeff_mk,PowerSeries.coeff_X_pow_mul']
+  split_ifs with hn
+  · rw [PowerSeries.coeff_mul]
+    apply Finset.sum_congr rfl
+    intro v _
+    rw [PowerSeries.coeff_mul]
+    simp only [progression,PowerSeries.coeff_mk,one_dvd,if_true,one_pow,one_mul]
+    apply Finset.sum_congr rfl
+    intro w _
+    by_cases left : 4 ∣ w.1 <;> by_cases right : 5 ∣ w.2
+    · simp [left,right,(reindex_size (w.1/4) (w.2/5) v.1).2]
+    · simp [left,right]
+    · simp [left,right]
+    · simp [left,right]
+  · rfl
+
+/-- The periodic family's exact rational summand, with its denominator
+cleared in the formal power series ring over the integers. -/
+theorem generating_function :
+    let x : PowerSeries ℤ := PowerSeries.X
+    (1-x)*(1-2*x^4)*(1-x^5)*series=x^4 := by
+  let x : PowerSeries ℤ := PowerSeries.X
+  change (1-x)*(1-2*x^4)*(1-x^5)*series=x^4
+  have one : (1-x)*progression 1 1=1 := by simpa [x] using progression_identity (d:=1) (by decide) 1
+  have four : (1-2*x^4)*progression 4 2=1 := by simpa [x] using progression_identity (d:=4) (by decide) 2
+  have five : (1-x^5)*progression 5 1=1 := by simpa [x] using progression_identity (d:=5) (by decide) 1
+  rw [series_product]
+  change (1-x)*(1-2*x^4)*(1-x^5)*(x^4*(progression 1 1*(progression 4 2*progression 5 1)))=x^4
+  calc
+    _ = x^4*(((1-x)*progression 1 1)*((1-2*x^4)*progression 4 2)*((1-x^5)*progression 5 1)) := by ring
+    _ = _ := by rw [one,four,five];ring
+
+end Periodic
+#print axioms Periodic.generating_function
+
+namespace LongHead
+open Middle
+variable {u b h : ℕ}
+
+def CutAt {m : ℕ} (p : Equiv.Perm (Fin m)) (h : ℕ) : Prop :=
+  ∀ i : Fin m, (p i).val<h ↔ i.val<h
+
+private theorem cut_of_separation {m : ℕ} (p : Equiv.Perm (Fin m)) (h : ℕ)
+    (sep : ∀ i j : Fin m, i.val<h → h≤j.val → p i<p j) : CutAt p h := by
+  classical
+  let S := Finset.univ.filter fun i : Fin m => i.val<h
+  let T := S.image p
+  have mem (i : Fin m) : i∈S ↔ i.val<h := by simp [S]
+  have card : T.card=S.card := Finset.card_image_of_injective S p.injective
+  have eq : T=S := by
+    by_contra neq
+    have ht : ¬T⊆S := fun le => neq (Finset.eq_of_subset_of_card_le le card.ge)
+    have hs : ¬S⊆T := fun le => neq (Finset.eq_of_subset_of_card_le le card.le).symm
+    obtain ⟨x,xt,xs⟩ := Finset.not_subset.mp ht
+    obtain ⟨y,ys,yt⟩ := Finset.not_subset.mp hs
+    obtain ⟨i,hi,rfl⟩ := Finset.mem_image.mp xt
+    have hj : h≤(p.symm y).val := by
+      by_contra! early
+      exact yt (Finset.mem_image.mpr ⟨p.symm y,(mem _).mpr early,p.apply_symm_apply _⟩)
+    have bad := sep i (p.symm y) ((mem _).mp hi) hj
+    rw [p.apply_symm_apply] at bad
+    exact xs ((mem _).mpr ((show (p i).val<y.val from bad).trans ((mem _).mp ys)))
+  intro i
+  rw [←mem,←mem]
+  constructor
+  · intro ht
+    have : p i∈T := eq ▸ ht
+    obtain ⟨j,js,ji⟩ := Finset.mem_image.mp this
+    exact p.injective ji ▸ js
+  · intro hs
+    rw [←eq]
+    exact Finset.mem_image.mpr ⟨i,hs,rfl⟩
+
+private theorem sum_cut (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b)) (hu : h≤u)
+    (gc : CutAt g h) : CutAt (directSum g t) h := by
+  intro i
+  by_cases left : i.val<u
+  · rw [inLeft _ _ _ left]
+    exact gc _
+  · rw [inRight _ _ _ (by omega)]
+    omega
+
+/-- Input position of the letter at index x of the original middle
+when its letters are rearranged to form the high square word. -/
+private def position (g : Equiv.Perm (Fin u)) (x : Fin (u+b)) : Fin (b+u) :=
+  if a : x.val<b then ⟨b-1-x.val,by omega⟩
+  else ⟨b+(g.symm ⟨x.val-b,by have := x.isLt;omega⟩).val,by omega⟩
+
+private theorem position_word (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b)) (x : Fin (u+b)) :
+    testWord g t (position g x)=directSum g t x := by
+  by_cases small : x.val<b
+  · rw [position,dif_pos small,testWord,dif_pos (show b-1-x.val<b by omega)]
+    apply congrArg
+    exact Fin.ext (show b-1-(b-1-x.val)=x.val by omega)
+  · let i : Fin u := ⟨x.val-b,by have := x.isLt;omega⟩
+    have eq : position g x=suffixInput b (g.symm i) := by rw [position,dif_neg small];rfl
+    rw [eq,late_word,g.apply_symm_apply]
+    apply congrArg
+    exact Fin.ext (show b+(x.val-b)=x.val by omega)
+
+private theorem position_cut (g : Equiv.Perm (Fin u)) (hpos : 0<h) (gc : CutAt g h)
+    (x : Fin (u+b)) : (position g x).val<b+h ↔ x.val<b+h := by
+  by_cases small : x.val<b
+  · rw [position,dif_pos small]
+    change b-1-x.val<b+h ↔ _
+    omega
+  · let k : Fin u := ⟨x.val-b,by have := x.isLt;omega⟩
+    have inv := gc (g.symm k)
+    rw [g.apply_symm_apply] at inv
+    rw [position,dif_neg small]
+    change b+(g.symm k).val<b+h ↔ x.val<b+h
+    change x.val-b<h ↔ (g.symm k).val<h at inv
+    omega
+
+/-- A cut enclosing the first b letters forces a second cut exactly b
+letters later. The high square word strictly increases after that cut. -/
+theorem shifted_cut_and_increasing (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (bp : 0<b) (bh : b≤h) (hu : h≤u) (gc : CutAt g h)
+    (good : Good (frame b (directSum g t))) :
+    CutAt (directSum g t) (h+b) ∧
+    ∀ i j : Fin (b+u), b+h≤ i.val → i<j → testWord g t i<testWord g t j := by
+  have sc := sum_cut g t hu gc
+  have sq := ((consecutive_ending_test g t).mp good).2.2
+  let z : Fin (b+u) := ⟨0,by omega⟩
+  have low : (testWord g t z).val<h := by
+    rw [testWord,dif_pos (show z.val<b from bp)]
+    apply (sc _).mpr
+    change b-1-0<h
+    omega
+  have high (i : Fin (b+u)) (late : b+h≤ i.val) : h≤(testWord g t i).val := by
+    let j : Fin u := ⟨i.val-b,by have := i.isLt;omega⟩
+    have hgj : h≤(g j).val := by
+      have rel := gc j
+      change (g j).val<h ↔ i.val-b<h at rel
+      omega
+    have eq : i=suffixInput b j := Fin.ext (show i.val=b+(i.val-b) by omega)
+    rw [eq,late_word]
+    have rel := sc (offset b (g j))
+    change (directSum g t (offset b (g j))).val<h ↔ b+(g j).val<h at rel
+    omega
+  have noInversion (i j : Fin (b+u)) (late : b+h≤j.val) (ij : i<j)
+      (ne : testWord g t i≠testWord g t j) : testWord g t i<testWord g t j := by
+    rcases lt_or_eq_of_le (show z≤ i from Nat.zero_le i.val) with zi|zi
+    · have zj : testWord g t z<testWord g t j := low.trans_le (high j late)
+      exact (lt_or_gt_of_ne ne).resolve_right fun down => sq z i j zi ij ⟨zj,down⟩
+    · exact zi ▸ (show (testWord g t z).val<(testWord g t j).val from low.trans_le (high j late))
+  constructor
+  · apply cut_of_separation
+    intro i j early late
+    have ci := position_cut g (by omega) gc i
+    have cj := position_cut g (by omega) gc j
+    have ji : i≠j := fun e => (show i.val≠j.val by omega) (congrArg Fin.val e)
+    have ne := (directSum g t).injective.ne ji
+    rw [←position_word g t i,←position_word g t j] at ne ⊢
+    exact noInversion _ _ (by omega) (show (position g i).val<(position g j).val by omega) ne
+  · intro i j late ij
+    let x : Fin u := ⟨i.val-b,by have := i.isLt;omega⟩
+    let y : Fin u := ⟨j.val-b,by have := j.isLt;omega⟩
+    have ei : i=suffixInput b x := Fin.ext (show i.val=b+(i.val-b) by omega)
+    have ej : j=suffixInput b y := Fin.ext (show j.val=b+(j.val-b) by omega)
+    apply noInversion i j (by have : i.val<j.val := ij;omega) ij
+    rw [ei,ej,late_word,late_word]
+    intro eq
+    have same := congrArg Fin.val ((directSum g t).injective eq)
+    change b+(g x).val=b+(g y).val at same
+    have xy := congrArg Fin.val (g.injective (Fin.ext (show (g x).val=(g y).val by omega)))
+    change i.val-b=j.val-b at xy
+    have : i.val<j.val := ij
+    omega
+
+/-- Beyond the first complete component the high square word is the
+identity on its positions. In original indices this says exactly that
+the suffix shifted by b realizes the inverse of the old suffix. -/
+theorem suffix_inverse (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (bp : 0<b) (bh : b≤h) (hu : h≤u) (gc : CutAt g h)
+    (good : Good (frame b (directSum g t))) (i : Fin u) (hi : h≤ i.val) :
+    (directSum g t (offset b (g i))).val=b+i.val := by
+  obtain ⟨cut,mono⟩ := shifted_cut_and_increasing g t bp bh hu gc good
+  let x (j : Fin (u-h)) : Fin u := ⟨h+j.val,by have := j.isLt;omega⟩
+  let v (j : Fin (u-h)) := directSum g t (offset b (g (x j)))
+  have lower (j : Fin (u-h)) : h+b≤(v j).val := by
+    have lhs := gc (x j)
+    have rhs := cut (offset b (g (x j)))
+    change (g (x j)).val<h ↔ h+j.val<h at lhs
+    change (v j).val<h+b ↔ b+(g (x j)).val<h+b at rhs
+    omega
+  let f (j : Fin (u-h)) : Fin (u-h) := ⟨(v j).val-(h+b),by have := (v j).isLt;omega⟩
+  have inc : StrictMono f := by
+    intro j k jk
+    have jk' : j.val<k.val := jk
+    have up := mono (suffixInput b (x j)) (suffixInput b (x k))
+      (show b+h≤b+(h+j.val) by omega) (show b+(h+j.val)<b+(h+k.val) by omega)
+    rw [late_word,late_word] at up
+    change (v j).val<(v k).val at up
+    change (v j).val-(h+b)<(v k).val-(h+b)
+    have := lower j
+    omega
+  let k : Fin (u-h) := ⟨i.val-h,by have := i.isLt;omega⟩
+  have fixed := congrArg Fin.val (congrFun inc.eq_id k)
+  change (v k).val-(h+b)=i.val-h at fixed
+  have eq : x k=i := Fin.ext (show h+(i.val-h)=i.val by omega)
+  have vk : v k=directSum g t (offset b (g i)) := by dsimp [v];rw [eq]
+  rw [←vk]
+  have := lower k
+  omega
+
+/-- On the rest of the middle the shift by b preserves every value,
+with the same numerical increment b. This rules out any extra choice
+of full or partially retained blocks after the first b-letter tail. -/
+theorem suffix_period (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (bp : 0<b) (bh : b≤h) (hu : h≤u) (gc : CutAt g h)
+    (good : Good (frame b (directSum g t))) (i : Fin u) (hi : h≤ i.val) :
+    (directSum g t (offset b i)).val=b+(g i).val := by
+  obtain ⟨l,rfl⟩ : ∃ l,u=h+l := ⟨u-h,by omega⟩
+  let tail := suffixPart g gc
+  have embed (i : Fin l) : g (i.natAdd h)=(tail i).natAdd h := (suffixPart_lift g gc i).symm
+  have accept := (consecutive_ending_test g t).mp good
+  have avs := (avoid312_sum g t).mpr ⟨accept.1,accept.2.1⟩
+  have inverse (j : Fin l) :
+      (directSum g t (offset b ((tail j).natAdd h))).val=b+(h+j.val) := by
+    rw [←embed]
+    exact suffix_inverse g t bp bh (by omega) gc good (j.natAdd h) (show h≤h+j.val by omega)
+  have layer : Layered tail := by
+    constructor
+    · intro j k p jk kp bad
+      apply accept.1 (j.natAdd h) (k.natAdd h) (p.natAdd h)
+        ((Fin.natAdd_lt_natAdd_iff _).mpr jk) ((Fin.natAdd_lt_natAdd_iff _).mpr kp)
+      simpa only [embed,Fin.natAdd_lt_natAdd_iff] using bad
+    · intro j k p jk kp bad
+      let a (i : Fin l) := offset b ((tail i).natAdd h)
+      have pk : a p<a j := Nat.add_lt_add_left (Nat.add_lt_add_left (show (tail p).val<(tail j).val from bad.1) h) b
+      have kj : a j<a k := Nat.add_lt_add_left (Nat.add_lt_add_left (show (tail j).val<(tail k).val from bad.2) h) b
+      apply avs (a p) (a j) (a k) pk kj
+      change (directSum g t (a j)).val<(directSum g t (a k)).val ∧
+        (directSum g t (a k)).val<(directSum g t (a p)).val
+      dsimp only [a]
+      rw [inverse,inverse,inverse]
+      have : j.val<k.val := jk
+      have : k.val<p.val := kp
+      omega
+  have invol := ((layered_iff_involution tail).mp layer).2
+  let j : Fin l := ⟨i.val-h,by have := i.isLt;omega⟩
+  have ej : i=j.natAdd h := Fin.ext (show i.val=h+(i.val-h) by omega)
+  rw [ej,embed]
+  have back := inverse (tail j)
+  rwa [invol] at back
+
+end LongHead
+#print axioms LongHead.shifted_cut_and_increasing
+#print axioms LongHead.suffix_inverse
+#print axioms LongHead.suffix_period
+
+namespace SimpleHead
+open Middle
+variable {b s : ℕ}
+
+private def headVal (rho : Equiv.Perm (Fin b)) (s i : ℕ) :=
+  if e : i<b then s+(rho ⟨i,e⟩).val else b+s-1-i
+
+private def headInv (rho : Equiv.Perm (Fin b)) (s i : ℕ) :=
+  if i<s then b+s-1-i else if e : i-s<b then (rho.symm ⟨i-s,e⟩).val else 0
+
+/-- The longer head of the first kind. Its first b ranks carry rho,
+above a final decreasing block of s smaller letters. -/
+def make (rho : Equiv.Perm (Fin b)) (s : ℕ) : Equiv.Perm (Fin (b+s)) where
+  toFun i := ⟨headVal rho s i.val,by have := i.isLt;unfold headVal;split_ifs <;> omega⟩
+  invFun i := ⟨headInv rho s i.val,by have := i.isLt;unfold headInv;split_ifs <;> omega⟩
+  left_inv i := by
+    apply Fin.ext
+    change headInv rho s (headVal rho s i.val)=i.val
+    have := i.isLt
+    unfold headInv headVal
+    split_ifs <;> first | omega | simp_all
+  right_inv i := by
+    apply Fin.ext
+    change headVal rho s (headInv rho s i.val)=i.val
+    have := i.isLt
+    unfold headInv headVal
+    split_ifs <;> first | omega | (simp_all;omega)
+
+private theorem begin_val (rho : Equiv.Perm (Fin b)) (s : ℕ) (i : Fin b) :
+    (make rho s (i.castAdd s)).val=s+(rho i).val := by simp [make,headVal,i.isLt]
+
+private theorem end_val (rho : Equiv.Perm (Fin b)) (s : ℕ) (j : Fin s) :
+    (make rho s (j.natAdd b)).val=s-1-j.val := by
+  change headVal rho s (b+j.val)=_
+  rw [headVal,dif_neg (show ¬b+j.val<b by omega)]
+  have := j.isLt
+  omega
+
+private theorem head_avoids (rho : Equiv.Perm (Fin b)) (s : ℕ) :
+    Avoids312 (make rho s) ↔ Avoids312 rho := by
+  constructor
+  · intro ha i j k ij jk bad
+    apply ha (i.castAdd s) (j.castAdd s) (k.castAdd s) ij jk
+    change (make rho s (j.castAdd s)).val<(make rho s (k.castAdd s)).val ∧
+      (make rho s (k.castAdd s)).val<(make rho s (i.castAdd s)).val
+    simp only [begin_val,Nat.add_lt_add_iff_left]
+    exact bad
+  · intro ha i j k ij jk bad
+    change i.val<j.val at ij
+    change j.val<k.val at jk
+    change headVal rho s j.val<headVal rho s k.val ∧ headVal rho s k.val<headVal rho s i.val at bad
+    have := i.isLt;have := j.isLt;have := k.isLt
+    unfold headVal at bad
+    split_ifs at bad <;> first | omega | exact ha ⟨i.val,by omega⟩ ⟨j.val,by omega⟩ ⟨k.val,by omega⟩ ij jk ⟨by omega,by omega⟩
+
+private theorem word_first (rho t : Equiv.Perm (Fin b)) (s : ℕ) (j : Fin b) :
+    (testWord (make rho s) t (reverseSite (b+s) j)).val=s+(rho j).val := by
+  rw [early_word,inLeft _ _ _ (show j.val<b+s by have := j.isLt;omega)]
+  exact begin_val rho s j
+
+private theorem word_center (rho t : Equiv.Perm (Fin b)) (s : ℕ) (j : Fin b) :
+    (testWord (make rho s) t (suffixInput b (j.castAdd s))).val=b+s+(t (rho j)).val := by
+  rw [late_word,inRight _ _ _ (show b+s≤b+(make rho s (j.castAdd s)).val by rw [begin_val];omega)]
+  congr 2
+  apply congrArg t
+  apply Fin.ext
+  change b+(make rho s (j.castAdd s)).val-(b+s)=(rho j).val
+  rw [begin_val];omega
+
+private theorem word_last (rho t : Equiv.Perm (Fin b)) (s : ℕ) (j : Fin s) :
+    (testWord (make rho s) t (suffixInput b (j.natAdd b))).val=j.val := by
+  have lim := j.isLt
+  rw [late_word,inLeft _ _ _ (show b+(make rho s (j.natAdd b)).val<b+s by rw [end_val];omega)]
+  change headVal rho s (b+(make rho s (j.natAdd b)).val)=j.val
+  rw [end_val,headVal,dif_neg (show ¬b+(s-1-j.val)<b by omega)]
+  omega
+
+private theorem three_ranges (rho t : Equiv.Perm (Fin b)) (s : ℕ) (i : Fin (b+(b+s))) :
+    (∃ j : Fin b,i.val=b-1-j.val ∧ (testWord (make rho s) t i).val=s+(rho j).val) ∨
+    (∃ j : Fin b,i.val=b+j.val ∧ (testWord (make rho s) t i).val=b+s+(t (rho j)).val) ∨
+    (∃ j : Fin s,i.val=b+b+j.val ∧ (testWord (make rho s) t i).val=j.val) := by
+  rcases word_cases i with ⟨j,rfl⟩|⟨j,rfl⟩
+  · exact Or.inl ⟨j,rfl,word_first _ _ _ _⟩
+  · refine Fin.addCases (fun v => ?_) (fun v => ?_) j
+    · exact Or.inr (Or.inl ⟨v,rfl,word_center _ _ _ _⟩)
+    · exact Or.inr (Or.inr ⟨v,show b+(b+v.val)=b+b+v.val by omega,word_last _ _ _ _⟩)
+
+/-- Before any tail continuation, this longer head occurs exactly
+when its head order is layered and the first terminal block repeats it. -/
+theorem seed_exact (bp : 0<b) (rho t : Equiv.Perm (Fin b)) (s : ℕ) :
+    Good (frame b (directSum (make rho s) t)) ↔ Layered rho ∧ t=rho := by
+  rw [consecutive_ending_test,head_avoids]
+  constructor
+  · rintro ⟨ra,_,sq⟩
+    have layer : Layered rho := by
+      refine ⟨ra,?_⟩
+      intro i j k ij jk bad
+      have : i.val<j.val := ij
+      have : j.val<k.val := jk
+      apply sq (reverseSite (b+s) k) (reverseSite (b+s) j) (reverseSite (b+s) i)
+        (show b-1-k.val<b-1-j.val by omega) (show b-1-j.val<b-1-i.val by omega)
+      change (testWord _ _ _).val<(testWord _ _ _).val ∧ (testWord _ _ _).val<(testWord _ _ _).val
+      rw [word_first,word_first,word_first]
+      exact ⟨Nat.add_lt_add_left bad.1 s,Nat.add_lt_add_left bad.2 s⟩
+    have id : StrictMono (t ∘ rho) := by
+      intro i j ij
+      have ne := (t.injective.comp rho.injective).ne ij.ne
+      apply (lt_or_gt_of_ne ne).resolve_right
+      intro backwards
+      let z : Fin b := ⟨0,bp⟩
+      apply sq (reverseSite (b+s) z) (suffixInput b (i.castAdd s)) (suffixInput b (j.castAdd s))
+        (show b-1-z.val<b+i.val by omega) (Nat.add_lt_add_left (show i.val<j.val from ij) b)
+      change (testWord _ _ _).val<(testWord _ _ _).val ∧ (testWord _ _ _).val<(testWord _ _ _).val
+      rw [word_first,word_center,word_center]
+      have := (rho z).isLt
+      exact ⟨by omega,Nat.add_lt_add_left backwards _⟩
+    refine ⟨layer,Equiv.ext fun i => ?_⟩
+    have eq := congrFun id.eq_id (rho i)
+    change t (rho (rho i))=rho i at eq
+    rwa [((layered_iff_involution rho).mp layer).2] at eq
+  · rintro ⟨layer,eq⟩
+    subst t
+    refine ⟨layer.1,layer.1,?_⟩
+    intro i j k ij jk bad
+    change i.val<j.val at ij
+    change j.val<k.val at jk
+    change (testWord _ _ _).val<(testWord _ _ _).val ∧ (testWord _ _ _).val<(testWord _ _ _).val at bad
+    have inv := ((layered_iff_involution rho).mp layer).2
+    rcases three_ranges rho rho s i with ⟨x,xi,xv⟩|⟨x,xi,xv⟩|⟨x,xi,xv⟩ <;>
+      rcases three_ranges rho rho s j with ⟨y,yi,yv⟩|⟨y,yi,yv⟩|⟨y,yi,yv⟩ <;>
+      rcases three_ranges rho rho s k with ⟨z,zi,zv⟩|⟨z,zi,zv⟩|⟨z,zi,zv⟩ <;>
+      (try simp only [inv] at xv yv zv) <;>
+      first | omega | exact layer.2 z y x (by omega) (by omega) ⟨by omega,by omega⟩
+
+end SimpleHead
+#print axioms SimpleHead.seed_exact
+
+namespace LongHead
+open Middle
+variable {b n : ℕ}
+
+/-- In a nonperiodic first component ending in the minimum, the b
+initial values occupy exactly the b ranks immediately above the next
+value. Their relative order avoids both 312 and 231. -/
+theorem initial_interval (g : Equiv.Perm (Fin (n+1))) (t : Equiv.Perm (Fin b))
+    (bp : 0<b) (short : b<n+1) (last : g (Fin.last n)=0)
+    (good : Good (frame b (directSum g t))) :
+    let q : Fin (n+1) := ⟨b,short⟩
+    (∀ i : Fin (n+1), i<q ↔ g q<g i ∧ (g i).val≤(g q).val+b) ∧
+    (∀ i j k : Fin (n+1), i<j → j<k → k<q → ¬(g k<g i ∧ g i<g j)) := by
+  classical
+  let q : Fin (n+1) := ⟨b,short⟩
+  change (∀ i, i<q ↔ g q<g i ∧ (g i).val≤(g q).val+b) ∧ _
+  obtain ⟨ga,_,sq⟩ := (consecutive_ending_test g t).mp good
+  have early (i : Fin (n+1)) (hi : i<q) :
+      testWord g t (reverseSite (n+1) ⟨i.val,hi⟩)=(g i).castAdd b := by
+    rw [early_word]
+    exact directSum_left _ _ i
+  have final : (testWord g t (suffixInput b (Fin.last n))).val=(g q).val := by
+    rw [late_word,last,inLeft _ _ _ (show b+(0 : Fin (n+1)).val<n+1 by simpa using short)]
+    rfl
+  let a := g.symm (Fin.last n)
+  have gaeq : g a=Fin.last n := g.apply_symm_apply _
+  have an : a<Fin.last n := by
+    apply lt_of_le_of_ne (Fin.le_last _)
+    intro eq
+    have e : Fin.last n=(0 : Fin (n+1)) := gaeq.symm.trans (eq ▸ last)
+    have en : n=0 := congrArg Fin.val e
+    omega
+  have high : n+1≤(testWord g t (suffixInput b a)).val := by
+    rw [late_word,gaeq,inRight _ _ _ (show n+1≤b+n by omega)]
+    omega
+  have lower (i : Fin (n+1)) (hi : i<q) : g q<g i := by
+    have ne := g.injective.ne hi.ne
+    apply (lt_or_gt_of_ne ne).resolve_left
+    intro low
+    apply sq (reverseSite (n+1) ⟨i.val,hi⟩) (suffixInput b a) (suffixInput b (Fin.last n))
+      (show b-1-i.val<b+a.val by omega) (Nat.add_lt_add_left (show a.val<n from an) b)
+    change (testWord _ _ _).val<(testWord _ _ _).val ∧ (testWord _ _ _).val<(testWord _ _ _).val
+    rw [early _ hi,final]
+    exact ⟨low,lt_of_lt_of_le (g q).isLt high⟩
+  obtain ⟨a,am,maxi⟩ := Finset.exists_max_image (Finset.Iio q) g
+    ⟨0,Finset.mem_Iio.mpr (show (0 : Fin (n+1)).val<b from bp)⟩
+  have cut (j : Fin (n+1)) : j<q ↔ g q<g j ∧ g j≤g a := by
+    constructor
+    · intro jq;exact ⟨lower _ jq,maxi _ (Finset.mem_Iio.mpr jq)⟩
+    · rintro ⟨qj,ja⟩
+      by_contra! qle
+      rcases qle.eq_or_lt with eq|qj'
+      · subst j;exact qj.false
+      have neq : g j≠g a := g.injective.ne (fun e => (show a<q from Finset.mem_Iio.mp am).not_ge (e ▸ qle))
+      exact ga a q j (Finset.mem_Iio.mp am) qj' ⟨qj,ja.lt_of_ne neq⟩
+  have count := filter_perm_card g (Finset.Iio q) (Finset.Ioc (g q) (g a)) (by
+    intro j;simpa only [Finset.mem_Iio,Finset.mem_Ioc] using cut j)
+  rw [Fin.card_Iio,Fin.card_Ioc] at count
+  change b=(g a).val-(g q).val at count
+  constructor
+  · intro j
+    rw [cut]
+    have lim : (g q).val<(g a).val := lower _ (Finset.mem_Iio.mp am)
+    change (_ ∧ (g j).val≤(g a).val) ↔ _
+    rw [show (g a).val=(g q).val+b by omega]
+  · intro i j k ij jk kq bad
+    have iq := ij.trans (jk.trans kq)
+    have jq := jk.trans kq
+    have : i.val<j.val := ij
+    have : j.val<k.val := jk
+    have : k.val<b := kq
+    apply sq (reverseSite (n+1) ⟨k.val,kq⟩) (reverseSite (n+1) ⟨j.val,jq⟩) (reverseSite (n+1) ⟨i.val,iq⟩)
+      (show b-1-k.val<b-1-j.val by omega) (show b-1-j.val<b-1-i.val by omega)
+    rw [early _ kq,early _ jq,early _ iq]
+    exact bad
+
+end LongHead
+#print axioms LongHead.initial_interval
+
+namespace SimpleHead
+open Middle
+variable {b s : ℕ}
+
+/-- This is the complete first long-head branch at its shortest tail.
+Its defining case is that the largest value of the first component has
+already appeared among its first b positions. -/
+theorem classify_maximum_early (bp : 0<b) (g : Equiv.Perm (Fin (b+(s+1))))
+    (t : Equiv.Perm (Fin b)) (ending : g (Fin.last (b+s))=0)
+    (hit : ∃ i : Fin b, g (i.castAdd (s+1))=Fin.last (b+s)) :
+    Good (frame b (directSum g t)) ↔ Layered t ∧ g=make t (s+1) := by
+  constructor
+  · intro good
+    let q : Fin (b+(s+1)) := ⟨b,by omega⟩
+    have init := (LongHead.initial_interval (n:=b+s) g t bp (show b<b+s+1 by omega) ending good).1
+    obtain ⟨m,largest⟩ := hit
+    have maxBound := ((init (m.castAdd (s+1))).mp (show m.val<b from m.isLt)).2
+    rw [largest] at maxBound
+    have sep (i : Fin b) (j : Fin (s+1)) : g (j.natAdd b)<g (i.castAdd (s+1)) := by
+      have hi := ((init (i.castAdd (s+1))).mp (show i.val<b from i.isLt)).1
+      have hj := (init (j.natAdd b)).mpr
+      have late : ¬(j.natAdd b).val<b := by change ¬b+j.val<b;omega
+      have lim : (g (j.natAdd b)).val≤(g q).val+b :=
+        (show (g (j.natAdd b)).val≤b+s from Nat.le_of_lt_succ (g (j.natAdd b)).isLt).trans maxBound
+      have le : g (j.natAdd b)≤g q := le_of_not_gt fun up => late (hj ⟨up,lim⟩)
+      exact le.trans_lt hi
+    have down : StrictAnti (fun j : Fin (s+1) => g (j.natAdd b)) := by
+      intro j k jk
+      have ga := ((consecutive_ending_test g t).mp good).1
+      have jk' := (Fin.natAdd_lt_natAdd_iff b).mpr jk
+      apply (lt_or_gt_of_ne (g.injective.ne jk'.ne)).resolve_left
+      intro up
+      exact ga (m.castAdd (s+1)) (j.natAdd b) (k.natAdd b)
+        (show m.val<b+j.val by have := m.isLt;omega) jk' ⟨up,sep m k⟩
+    obtain ⟨rho,ord⟩ := exists_standardization (fun i : Fin b => g (i.castAdd (s+1)))
+      (g.injective.comp (Fin.castAdd_injective b (s+1)))
+    have geq : g=make rho (s+1) := by
+      apply compare_ext
+      intro i j
+      induction i using Fin.addCases with
+      | left i =>
+        induction j using Fin.addCases with
+        | left j =>
+          change _ ↔ (make rho _ (i.castAdd _)).val<(make rho _ (j.castAdd _)).val
+          rw [begin_val,begin_val,Nat.add_lt_add_iff_left]
+          exact (ord _ _).symm
+        | right j =>
+          apply iff_of_false (sep i j).not_gt
+          change ¬(make rho _ (i.castAdd _)).val<(make rho _ (j.natAdd _)).val
+          rw [begin_val,end_val];omega
+      | right i =>
+        induction j using Fin.addCases with
+        | left j =>
+          apply iff_of_true (sep j i)
+          change (make rho _ (i.natAdd _)).val<(make rho _ (j.castAdd _)).val
+          rw [begin_val,end_val];omega
+        | right j =>
+          change _ ↔ (make rho _ (i.natAdd _)).val<(make rho _ (j.natAdd _)).val
+          rw [end_val,end_val]
+          have same := down.lt_iff_gt (a:=i) (b:=j)
+          change g (i.natAdd b)<g (j.natAdd b) ↔ _ at same
+          rw [same]
+          have := i.isLt;have := j.isLt
+          change j.val< i.val ↔ _
+          omega
+    rw [geq] at good
+    obtain ⟨layer,eq⟩ := (seed_exact bp rho t (s+1)).mp good
+    subst t
+    exact ⟨layer,geq⟩
+  · rintro ⟨layer,eq⟩
+    rw [eq]
+    exact (seed_exact bp t t _).mpr ⟨layer,rfl⟩
+
+end SimpleHead
+#print axioms SimpleHead.classify_maximum_early
+
+namespace Continuation
+open Middle
+
+private def atIndex {n : ℕ} (p : Equiv.Perm (Fin n)) (i : ℕ) : ℕ :=
+  if h : i<n then (p ⟨i,h⟩).val else 0
+
+private theorem at_fin {n : ℕ} (p : Equiv.Perm (Fin n)) (i : Fin n) :
+    atIndex p i.val=(p i).val := by simp [atIndex,i.isLt]
+
+private theorem at_left {m n : ℕ} (p : Equiv.Perm (Fin m)) (q : Equiv.Perm (Fin n)) {i : ℕ}
+    (hi : i<m) : atIndex (directSum p q) i=atIndex p i := by
+  rw [atIndex,dif_pos (show i<m+n by omega),inLeft _ _ _ hi,atIndex,dif_pos hi]
+
+private theorem at_right {m n : ℕ} (p : Equiv.Perm (Fin m)) (q : Equiv.Perm (Fin n)) {i : ℕ}
+    (lo : m≤ i) (hi : i<m+n) : atIndex (directSum p q) i=m+atIndex q (i-m) := by
+  rw [atIndex,dif_pos hi,inRight _ _ _ lo,atIndex,dif_pos (show i-m<n by omega)]
+
+private theorem at_lim {n : ℕ} (p : Equiv.Perm (Fin n)) {i : ℕ} (hi : i<n) : atIndex p i<n := by
+  rw [atIndex,dif_pos hi]
+  exact (p _).isLt
+
+private theorem word_at {m n : ℕ} (p : Equiv.Perm (Fin m)) (q : Equiv.Perm (Fin n)) (i : Fin (n+m)) :
+    (testWord p q i).val=
+      if i.val<n then atIndex (directSum p q) (n-1-i.val)
+      else atIndex (directSum p q) (n+atIndex p (i.val-n)) := by
+  rw [testWord]
+  by_cases early : i.val<n
+  · simp [early,atIndex,show n-1-i.val<m+n by omega]
+  · let j : Fin m := ⟨i.val-n,by have := i.isLt;omega⟩
+    rw [dif_neg early,if_neg early,show atIndex p (i.val-n)=(p j).val from at_fin p j]
+    exact (at_fin (directSum p q) ⟨n+(p j).val,by have := (p j).isLt;omega⟩).symm
+
+variable {u l k : ℕ}
+
+private abbrev oldMiddle (g : Equiv.Perm (Fin u)) (a : Equiv.Perm (Fin l)) (v : Equiv.Perm (Fin k)) :=
+  directSum g (directSum a v)
+private abbrev newMiddle (g : Equiv.Perm (Fin u)) (a : Equiv.Perm (Fin l)) (v : Equiv.Perm (Fin k)) :=
+  directSum (directSum g a) (directSum v a)
+
+private theorem unchanged (g : Equiv.Perm (Fin u)) (a : Equiv.Perm (Fin l)) (v : Equiv.Perm (Fin k))
+    {i : ℕ} (hi : i<u+(l+k)) : atIndex (newMiddle g a v) i=atIndex (oldMiddle g a v) i := by
+  unfold newMiddle oldMiddle
+  by_cases early : i<u
+  · rw [at_left _ _ (show i<u+l by omega),at_left _ _ early,at_left _ _ early]
+  by_cases mid : i<u+l
+  · rw [at_left _ _ mid,at_right _ _ (show u≤ i by omega) mid,at_right _ _ (show u≤ i by omega) hi,
+      at_left _ _ (show i-u<l by omega)]
+  · rw [at_right _ _ (show u+l≤ i by omega) (show i<u+l+(k+l) by omega),
+      at_left _ _ (show i-(u+l)<k by omega),at_right _ _ (show u≤ i by omega) hi,
+      at_right _ _ (show l≤ i-u by omega) (show i-u<l+k by omega)]
+    rw [show i-u-l=i-(u+l) by omega]
+    omega
+
+private theorem old_word (g : Equiv.Perm (Fin u)) (a : Equiv.Perm (Fin l)) (v : Equiv.Perm (Fin k))
+    (i : Fin (k+l+(u+l))) (hi : i.val<l+k+u) :
+    (testWord (directSum g a) (directSum v a) i).val=(testWord g (directSum a v) ⟨i.val,hi⟩).val := by
+  rw [word_at,word_at]
+  by_cases early : i.val<k+l
+  · rw [if_pos early,if_pos (show i.val<l+k by omega),show k+l-1-i.val=l+k-1-i.val by omega]
+    exact unchanged _ _ _ (by omega)
+  · rw [if_neg early,if_neg (show ¬i.val<l+k by omega),show i.val-(k+l)=i.val-(l+k) by omega,
+      at_left _ _ (show i.val-(l+k)<u by omega)]
+    rw [show k+l+atIndex g (i.val-(l+k))=l+k+atIndex g (i.val-(l+k)) by omega]
+    exact unchanged _ _ _ (by have := at_lim g (show i.val-(l+k)<u by omega);omega)
+
+private theorem appended_word (g : Equiv.Perm (Fin u)) (a : Equiv.Perm (Fin l)) (v : Equiv.Perm (Fin k))
+    (inv : ∀ i,a (a i)=i) (i : Fin (k+l+(u+l))) (hi : l+k+u≤ i.val) :
+    (testWord (directSum g a) (directSum v a) i).val=i.val := by
+  have len := i.isLt
+  let j : Fin l := ⟨i.val-(l+k+u),by omega⟩
+  have jv : j.val=i.val-(l+k+u) := rfl
+  rw [word_at,if_neg (show ¬i.val<k+l by omega),at_right _ _ (show u≤ i.val-(k+l) by omega)
+    (show i.val-(k+l)<u+l by omega),show i.val-(k+l)-u=j.val by omega,at_fin]
+  rw [at_right _ _ (show u+l≤k+l+(u+(a j).val) by omega)
+    (show k+l+(u+(a j).val)<u+l+(k+l) by have := (a j).isLt;omega)]
+  rw [at_right _ _ (show k≤k+l+(u+(a j).val)-(u+l) by omega)
+    (show k+l+(u+(a j).val)-(u+l)<k+l by have := (a j).isLt;omega),
+    show k+l+(u+(a j).val)-(u+l)-k=(a j).val by omega,at_fin,inv]
+  omega
+
+/-- Moving a layered initial block of the terminal order into the head
+and appending a copy produces an exact reversible extension. The high
+square word acquires a last increasing block on its new largest values. -/
+theorem rotate_layer (g : Equiv.Perm (Fin u)) (a : Equiv.Perm (Fin l)) (v : Equiv.Perm (Fin k))
+    (layer : Layered a) :
+    Good (frame (k+l) (newMiddle g a v)) ↔ Good (frame (l+k) (oldMiddle g a v)) := by
+  have inv := ((layered_iff_involution a).mp layer).2
+  rw [consecutive_ending_test,consecutive_ending_test,avoid312_sum g a,avoid312_sum v a,avoid312_sum a v]
+  constructor
+  · rintro ⟨⟨ga,_⟩,⟨va,_⟩,sq⟩
+    refine ⟨ga,⟨layer.1,va⟩,?_⟩
+    intro i j p ij jp bad
+    let lift (x : Fin (l+k+u)) : Fin (k+l+(u+l)) := ⟨x.val,by have := x.isLt;omega⟩
+    apply sq (lift i) (lift j) (lift p) (show i.val<j.val from ij) (show j.val<p.val from jp)
+    change (testWord _ _ _).val<(testWord _ _ _).val ∧ (testWord _ _ _).val<(testWord _ _ _).val
+    rw [old_word _ _ _ _ i.isLt,old_word _ _ _ _ p.isLt,old_word _ _ _ _ j.isLt]
+    exact bad
+  · rintro ⟨ga,⟨_,va⟩,sq⟩
+    refine ⟨⟨ga,layer.1⟩,⟨va,layer.1⟩,?_⟩
+    intro i j p ij jp bad
+    change i.val<j.val at ij
+    change j.val<p.val at jp
+    change (testWord _ _ _).val<(testWord _ _ _).val ∧ (testWord _ _ _).val<(testWord _ _ _).val at bad
+    by_cases early : p.val<l+k+u
+    · rw [old_word _ _ _ _ early,old_word _ _ _ _ (show i.val<l+k+u by omega),
+        old_word _ _ _ _ (show j.val<l+k+u by omega)] at bad
+      exact sq ⟨i.val,by omega⟩ ⟨j.val,by omega⟩ ⟨p.val,early⟩ ij jp bad
+    · rw [appended_word _ _ _ inv p (by omega)] at bad
+      by_cases mid : j.val<l+k+u
+      · rw [old_word _ _ _ _ mid] at bad
+        have lim := (testWord g (directSum a v) ⟨j.val,mid⟩).isLt
+        omega
+      · rw [appended_word _ _ _ inv j (by omega)] at bad
+        omega
+
+end Continuation
+#print axioms Continuation.rotate_layer
+
+namespace LongHead
+open Middle
+
+/-- For a 132-avoider whose first b values are the interval directly
+above its last value, all larger letters occur immediately after the
+first b positions, in increasing order. -/
+private theorem forced_high_position {m b r : ℕ} (p : Equiv.Perm (Fin (m+1)))
+    (bp : 0<b) (rp : 0<r) (av : Avoids132 p) (last : (p (Fin.last m)).val=r-1)
+    (band : ∀ i : Fin (m+1), i.val<b ↔ r≤(p i).val ∧ (p i).val<r+b)
+    (j : Fin (m+1)) (high : r+b≤(p j).val) :
+    j.val=b+((p j).val-(r+b)) := by
+  have jj := j.isLt
+  have pj := (p j).isLt
+  have l0 := (band 0).mp (show (0 : Fin (m+1)).val<b from bp)
+  have jlate : b≤j.val := by have := band j;omega
+  have jend : j<Fin.last m := lt_of_le_of_ne (Fin.le_last _) fun eq => by rw [eq,last] at high;omega
+  let begin : Fin (m+1) := ⟨b,by omega⟩
+  let lower : Fin (m+1) := ⟨r+b,by omega⟩
+  have rank := filter_perm_card p (Finset.Ico begin j) (Finset.Ico lower (p j)) (by
+    intro i
+    simp only [Finset.mem_Ico]
+    change b≤ i.val ∧ i.val<j.val ↔ r+b≤(p i).val ∧ (p i).val<(p j).val
+    constructor
+    · rintro ⟨il,ij⟩
+      have ne : p i≠p (Fin.last m) := p.injective.ne (lt_trans (show i<j from ij) jend).ne
+      have ih : r+b≤(p i).val := by
+        by_contra! sm
+        have bandi := band i
+        have low : (p i).val<r := by omega
+        have diff : (p i).val≠r-1 := fun eq => ne (Fin.ext (eq.trans last.symm))
+        exact av i j (Fin.last m) ij jend ⟨show (p i).val<(p (Fin.last m)).val by omega,
+          show (p (Fin.last m)).val<(p j).val by omega⟩
+      refine ⟨ih,?_⟩
+      have diff := p.injective.ne (show i<j from ij).ne
+      apply (lt_or_gt_of_ne diff).resolve_right
+      intro down
+      exact av 0 i j (show (0 : Fin (m+1)).val< i.val by change 0< i.val;omega) ij
+        ⟨show (p 0).val<(p j).val by omega,down⟩
+    · rintro ⟨ih,ij⟩
+      have bnd := band i
+      refine ⟨by omega,?_⟩
+      by_contra! le
+      have diff : j≠i := fun eq => (show p i<p j from ij).ne (congrArg p eq.symm)
+      exact av 0 j i (show (0 : Fin (m+1)).val<j.val by change 0<j.val;omega)
+        (lt_of_le_of_ne (show j≤ i from le) diff)
+        ⟨show (p 0).val<(p i).val by omega,ij⟩)
+  rw [Fin.card_Ico,Fin.card_Ico] at rank
+  change j.val-b=(p j).val-(r+b) at rank
+  omega
+
+private noncomputable def squareWordPerm {u b : ℕ} (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b)) :
+    Equiv.Perm (Fin (b+u)) :=
+  let f := testWord g t
+  let onto : Function.Surjective f := fun y =>
+    ⟨position g ((directSum g t).symm y),
+      (position_word g t _).trans ((directSum g t).apply_symm_apply y)⟩
+  let e := Equiv.ofBijective f ((Fintype.bijective_iff_surjective_and_card _).mpr
+    ⟨onto,by simp only [Fintype.card_fin];omega⟩)
+  e.trans (finCongr (Nat.add_comm _ _))
+
+private theorem highIntervalBound {n b : ℕ} (g : Equiv.Perm (Fin (n+1)))
+    (q : Fin (n+1)) (qb : q.val=b) (low : ∀ i, i<q → g q<g i) :
+    (g q).val+1+b≤n+1 := by
+  classical
+  have inclusion : (Finset.Iio q).image g ⊆ Finset.Ioi (g q) := by
+    intro y hy
+    obtain ⟨i,hi,rfl⟩ := Finset.mem_image.mp hy
+    exact Finset.mem_Ioi.mpr (low i (Finset.mem_Iio.mp hi))
+  have card := Finset.card_le_card inclusion
+  rw [Finset.card_image_of_injective _ g.injective,Fin.card_Iio,Fin.card_Ioi,qb] at card
+  have := (g q).isLt
+  omega
+
+/-- Position identity (3) for every high letter, including the b
+largest ones whose images are in the terminal permutation. The identity
+is on actual indices of the original first component. -/
+theorem high_equation {b n : ℕ} (g : Equiv.Perm (Fin (n+1))) (t : Equiv.Perm (Fin b))
+    (bp : 0<b) (short : b<n+1) (ending : g (Fin.last n)=0)
+    (good : Good (frame b (directSum g t))) (j : Fin (n+1))
+    (isHigh : (g ⟨b,short⟩).val+1+b+j.val<n+1+b) :
+    (directSum g t (offset b (g j))).val=(g ⟨b,short⟩).val+1+b+j.val := by
+  let q : Fin (n+1) := ⟨b,short⟩
+  let r := (g q).val+1
+  let P := squareWordPerm g t
+  have convert (i : Fin (b+(n+1))) : (P i).val=(testWord g t i).val := rfl
+  have cut : ∀ i : Fin (n+1), i<q ↔ g q<g i ∧ (g i).val≤(g q).val+b :=
+    (initial_interval g t bp short ending good).1
+  have upper : (g q).val+1+b≤n+1 := highIntervalBound (b:=b) g q rfl (fun i hi => ((cut i).mp hi).1)
+  change (g q).val+1+b+j.val<n+1+b at isHigh
+  have fst (i : Fin (n+1)) (hi : i<q) : (P (reverseSite (n+1) ⟨i.val,hi⟩)).val=(g i).val := by
+    rw [convert,early_word,inLeft _ _ _ (show i.val<n+1 from i.isLt)]
+    rfl
+  have band (i : Fin (b+(n+1))) : i.val<b ↔ r≤(P i).val ∧ (P i).val<r+b := by
+    constructor
+    · intro early
+      let y : Fin (n+1) := ⟨b-1-i.val,by omega⟩
+      have ys : y<q := show b-1-i.val<b by omega
+      have eq : i=reverseSite (n+1) ⟨y.val,ys⟩ := Fin.ext (show i.val=b-1-(b-1-i.val) by omega)
+      rw [eq,fst _ ys]
+      have small := (cut y).mp ys
+      change (g q).val+1≤(g y).val ∧ (g y).val<(g q).val+1+b
+      have : (g q).val<(g y).val := small.1
+      omega
+    · intro range
+      have rdef : r=(g q).val+1 := rfl
+      let v : Fin (n+1) := ⟨(P i).val,by omega⟩
+      let y := g.symm v
+      have vy : (g y).val=(P i).val := congrArg Fin.val (g.apply_symm_apply v)
+      have yq : y<q := (cut y).mpr ⟨show (g q).val<(g y).val by omega,by omega⟩
+      have eq : i=reverseSite (n+1) ⟨y.val,yq⟩ := P.injective (Fin.ext ((fst y yq).trans vy).symm)
+      rw [eq]
+      change b-1-y.val<b
+      omega
+  have pLast : (P (Fin.last (b+n))).val=r-1 := by
+    have eq : Fin.last (b+n)=suffixInput b (Fin.last n) := rfl
+    rw [eq,convert,late_word,ending,inLeft _ _ _ (show b+(0 : Fin (n+1)).val<n+1 by simpa using short)]
+    change (g q).val=(g q).val+1-1
+    omega
+  have pav : Avoids132 P := ((consecutive_ending_test g t).mp good).2.2
+  let y : Fin (b+(n+1)) := ⟨r+b+j.val,by change (g q).val+1+b+j.val<b+(n+1);omega⟩
+  let i := P.symm y
+  have iy : (P i).val=r+b+j.val := congrArg Fin.val (P.apply_symm_apply y)
+  have pos := forced_high_position (m:=b+n) P bp (show 0<r by dsimp [r];omega) pav pLast band i
+    (show r+b≤(P i).val by omega)
+  have eq : i=suffixInput b j := Fin.ext (show i.val=b+j.val by omega)
+  rw [eq,convert,late_word] at iy
+  exact iy
+
+end LongHead
+#print axioms LongHead.high_equation
+
+namespace LongHead
+open Middle
+
+/-- The two clauses in the paper's position formula (3). Every high
+letter has the stated unique preimage. The positions of the b largest
+letters are exactly the interval from k through k+b−1. -/
+theorem high_positions {b n : ℕ} (g : Equiv.Perm (Fin (n+1))) (t : Equiv.Perm (Fin b))
+    (bp : 0<b) (short : b<n+1) (ending : g (Fin.last n)=0)
+    (good : Good (frame b (directSum g t))) :
+    let q : Fin (n+1) := ⟨b,short⟩
+    let a := (g q).val+1+b
+    let k := n+1-a
+    (∀ i : Fin (n+1), i.val<k → ∃ j : Fin (n+1), j.val=b+(g i).val ∧ (g j).val=a+i.val) ∧
+    (∀ i : Fin (n+1), n+1-b≤(g i).val ↔ k≤ i.val ∧ i.val<k+b) ∧
+    (k=0 ∨ b<k) := by
+  classical
+  let q : Fin (n+1) := ⟨b,short⟩
+  let a := (g q).val+1+b
+  let k := n+1-a
+  change (∀ i : Fin (n+1), i.val<k → ∃ j : Fin (n+1), j.val=b+(g i).val ∧ (g j).val=a+i.val) ∧
+    (∀ i : Fin (n+1), n+1-b≤(g i).val ↔ k≤ i.val ∧ i.val<k+b) ∧ (k=0 ∨ b<k)
+  have init := (initial_interval g t bp short ending good).1
+  have acap : a≤n+1 := highIntervalBound g q rfl (fun i hi => ((init i).mp hi).1)
+  have eqk : a+k=n+1 := show a+(n+1-a)=n+1 by omega
+  have apos : b<a := show b<(g q).val+1+b by omega
+  have calculate (i : Fin (n+1)) (ez : i.val<k+b) :
+      (directSum g t (offset b (g i))).val=a+i.val :=
+    high_equation g t bp short ending good i (show a+i.val<n+1+b by omega)
+  have find (i : Fin (n+1)) (ik : i.val<k) :
+      ∃ j : Fin (n+1), j.val=b+(g i).val ∧ (g j).val=a+i.val := by
+    have loc := calculate i (by omega)
+    have inside : b+(g i).val<n+1 := by
+      by_contra! outside
+      rw [inRight _ _ _ outside] at loc
+      omega
+    rw [inLeft _ _ _ inside] at loc
+    exact ⟨_,rfl,loc⟩
+  have top (i : Fin (n+1)) (ik : k≤ i.val) (last : i.val<k+b) : n+1-b≤(g i).val := by
+    have eq := calculate i last
+    by_contra! small
+    have ok : b+(g i).val<n+1 := by omega
+    rw [inLeft _ _ _ ok] at eq
+    have bound := (g ⟨b+(g i).val,ok⟩).isLt
+    change (g ⟨b+(g i).val,ok⟩).val=a+i.val at eq
+    omega
+  let lo : Fin (n+1) := ⟨k,by omega⟩
+  let hi : Fin (n+1) := ⟨k+b,by omega⟩
+  let lowValue : Fin (n+1) := ⟨n+1-b,by omega⟩
+  let S := Finset.Ico lo hi
+  let T := Finset.Ici lowValue
+  have inc : S.image g ⊆ T := by
+    intro y hy
+    obtain ⟨i,ii,rfl⟩ := Finset.mem_image.mp hy
+    obtain ⟨lb,ub⟩ := Finset.mem_Ico.mp ii
+    exact Finset.mem_Ici.mpr (top i lb ub)
+  have eq : S.image g=T := Finset.eq_of_subset_of_card_le inc (by
+    rw [Finset.card_image_of_injective _ g.injective]
+    simp only [S,T,Fin.card_Ico,Fin.card_Ici]
+    change n+1-(n+1-b)≤k+b-k
+    omega)
+  refine ⟨find,?_,?_⟩
+  · intro i
+    refine ⟨?_,fun v => top i v.1 v.2⟩
+    intro bound
+    have it : g i∈T := Finset.mem_Ici.mpr bound
+    rw [←eq] at it
+    obtain ⟨j,js,ij⟩ := Finset.mem_image.mp it
+    have limits : lo≤j ∧ j<hi := Finset.mem_Ico.mp js
+    exact g.injective ij ▸ (show k≤j.val ∧ j.val<k+b from limits)
+  · by_cases kz : k=0
+    · exact Or.inl kz
+    right
+    by_contra! small
+    have limits (i : Fin k) : a≤b+(g ⟨i.val,by omega⟩).val ∧ b+(g ⟨i.val,by omega⟩).val<n := by
+      let w : Fin (n+1) := ⟨i.val,by omega⟩
+      have first := ((init w).mp (show i.val<b by have := i.isLt;omega)).1
+      obtain ⟨j,pj,yj⟩ := find w i.isLt
+      have jn : j≠Fin.last n := fun endEq => by
+        rw [endEq,ending] at yj
+        change 0=a+i.val at yj
+        omega
+      have bound := lt_of_le_of_ne (Fin.le_last j) jn
+      change j.val<n at bound
+      change (g q).val<(g w).val at first
+      change (g q).val+1+b≤b+(g w).val ∧ b+(g w).val<n
+      omega
+    let f (i : Fin k) : Fin (k-1) := ⟨b+(g ⟨i.val,by omega⟩).val-a,by
+      obtain ⟨_,lim⟩ := limits i
+      omega⟩
+    have inj : Function.Injective f := by
+      intro i j eq
+      have v := congrArg Fin.val eq
+      change b+(g ⟨i.val,by omega⟩).val-a=b+(g ⟨j.val,by omega⟩).val-a at v
+      have li := (limits i).1
+      have lj := (limits j).1
+      have raw := g.injective (Fin.ext (show (g ⟨i.val,by omega⟩).val=(g ⟨j.val,by omega⟩).val by omega))
+      exact Fin.ext (congrArg (fun x : Fin (n+1) => x.val) raw)
+    have impossible := Fintype.card_le_of_injective f inj
+    simp only [Fintype.card_fin] at impossible
+    omega
+
+end LongHead
+#print axioms LongHead.high_positions
+
+namespace Continuation
+open Middle LongHead
+variable {u v b h : ℕ}
+
+private theorem read_period (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (bp : 0<b) (bh : b≤h) (hu : h≤u) (gc : CutAt g h)
+    (good : Good (frame b (directSum g t))) {i : ℕ} (lo : h≤ i) (hi : i<u) :
+    atIndex (directSum g t) (b+i)=b+atIndex (directSum g t) i := by
+  let j : Fin u := ⟨i,hi⟩
+  change atIndex (directSum g t) (offset b j).val=_
+  rw [at_fin,at_left _ _ hi,show atIndex g i=(g j).val from at_fin g j]
+  exact suffix_period g t bp bh hu gc good j lo
+
+/-- Any two tail completions of the same prefix agree numerically all
+the way to the end of the shorter one, even when their sizes differ. -/
+theorem agree_through_common_length
+    (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (g' : Equiv.Perm (Fin v)) (t' : Equiv.Perm (Fin b))
+    (bp : 0<b) (bh : b≤h) (hu : h≤u) (hv : h≤v) (gc : CutAt g h) (gc' : CutAt g' h)
+    (good : Good (frame b (directSum g t))) (good' : Good (frame b (directSum g' t')))
+    (initial : ∀ k, k<h+b → atIndex (directSum g t) k=atIndex (directSum g' t') k)
+    (k : ℕ) (ku : k<u+b) (kv : k<v+b) :
+    atIndex (directSum g t) k=atIndex (directSum g' t') k := by
+  induction k using Nat.strong_induction_on with
+  | h k smaller =>
+    by_cases inside : k<h+b
+    · exact initial _ inside
+    have eq : b+(k-b)=k := by omega
+    have old := read_period g t bp bh hu gc good (i:=k-b) (by omega) (by omega)
+    have new := read_period g' t' bp bh hv gc' good' (i:=k-b) (by omega) (by omega)
+    rw [eq] at old new
+    rw [old,new,smaller (k-b) (by omega) (by omega) (by omega)]
+
+private theorem no_unequal_extension {r r' : ℕ}
+    (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (g' : Equiv.Perm (Fin v)) (t' : Equiv.Perm (Fin b))
+    (rb : r<b) (eligible : Eligible t r) (sizes : u+r=v+r')
+    (agree : ∀ k, k<u+b → k<v+b → atIndex (directSum g t) k=atIndex (directSum g' t') k) : ¬u<v := by
+  intro lt
+  let y : Fin v := g'.symm ⟨u,lt⟩
+  have yy : (g' y).val=u := congrArg Fin.val (g'.apply_symm_apply _)
+  have yu : y.val<u+b := by have := y.isLt;omega
+  have left := agree y.val yu (by have := y.isLt;omega)
+  rw [at_left _ _ y.isLt,at_fin,yy] at left
+  by_cases sm : y.val<u
+  · rw [at_left _ _ sm] at left
+    have := at_lim g sm
+    omega
+  · rw [at_right _ _ (by omega) yu] at left
+    let j : Fin b := ⟨y.val-u,by omega⟩
+    have tj : (t j).val=0 := by rw [show atIndex t (y.val-u)=(t j).val from at_fin t j] at left;omega
+    exact eligible.2 j (show y.val-u<r by have := y.isLt;omega) tj
+
+/-- At each total length, a head and its first b tail letters permit at
+most one choice of retained length and number of reinserted maxima.
+The boundary obstruction uses the missing minimum in exactly the
+prefix required by the insertion theorem. -/
+theorem unique_marked_sizes {r r' : ℕ} (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b))
+    (g' : Equiv.Perm (Fin v)) (t' : Equiv.Perm (Fin b))
+    (rb : r<b) (rb' : r'<b) (bh : b≤h) (hu : h≤u) (hv : h≤v)
+    (gc : CutAt g h) (gc' : CutAt g' h) (good : Good (frame b (directSum g t)))
+    (good' : Good (frame b (directSum g' t'))) (el : Eligible t r) (el' : Eligible t' r')
+    (base : ∀ k, k<h+b → atIndex (directSum g t) k=atIndex (directSum g' t') k)
+    (len : u+r=v+r') : u=v ∧ r=r' := by
+  have agree := agree_through_common_length g t g' t' (by omega) bh hu hv gc gc' good good' base
+  have noLeft := no_unequal_extension g t g' t' rb el len agree
+  have noRight := no_unequal_extension g' t' g t rb' el' len.symm (fun k h1 h2 => (agree k h2 h1).symm)
+  omega
+
+end Continuation
+#print axioms Continuation.unique_marked_sizes
+
+namespace Continuation
+open Middle LongHead
+
+private theorem layer_cast {m n : ℕ} (eq : m=n) (p : Equiv.Perm (Fin m)) :
+    Layered (castDeck eq p) ↔ Layered p := by cases eq;rfl
+
+private theorem rev_layer (n : ℕ) : Layered (Fin.revPerm : Equiv.Perm (Fin n)) :=
+  (layered_iff_involution _).mpr ⟨(fun _ _ _ _ jk bad => (Fin.rev_strictAnti jk).not_gt bad.1),Fin.rev_rev⟩
+
+private theorem first_factor_at {p k : ℕ} (t : Equiv.Perm (Fin ((p+1)+k))) (tl : Layered t)
+    (zero : (t ((Fin.last p).castAdd k)).val=0) :
+    ∃ v : Equiv.Perm (Fin k), Layered v ∧ t=directSum Fin.revPerm v := by
+  let _ : NeZero ((p+1)+k) := ⟨by omega⟩
+  have cut := minimum_is_cut tl.1 (z:=(Fin.last p).castAdd k) (Fin.ext zero)
+  have atCut : CutAt t (p+1) := by
+    intro j
+    have atJ := cut j
+    change (t j).val≤p ↔ j.val≤p at atJ
+    omega
+  obtain ⟨⟨a,v⟩,eq,_⟩ := split_at_boundary t atCut
+  rw [←eq] at tl zero
+  obtain ⟨al,vl⟩ := (layered_directSum_iff a v).mp tl
+  rw [directSum_left] at zero
+  have first := layered_last_zero a al (Fin.ext zero)
+  exact ⟨v,vl,by rw [←eq,first]⟩
+
+private theorem first_factor {b : ℕ} (bp : 0<b) (t : Equiv.Perm (Fin b)) (tl : Layered t) :
+    ∃ p k, ∃ eq : b=p+1+k, ∃ v : Equiv.Perm (Fin k), Layered v ∧
+      castDeck eq t=directSum Fin.revPerm v := by
+  let x := t.symm (⟨0,bp⟩ : Fin b)
+  let p := x.val
+  let k := b-(p+1)
+  have eq : b=p+1+k := by change b=x.val+1+(b-(x.val+1));have := x.isLt;omega
+  have vlow : (castDeck eq t ((Fin.last p).castAdd k)).val=0 := by
+    rw [castDeck_val]
+    have same : Fin.cast eq.symm ((Fin.last p).castAdd k)=x := Fin.ext rfl
+    rw [same]
+    exact congrArg Fin.val (t.apply_symm_apply _)
+  obtain ⟨v,vl,head⟩ := first_factor_at (castDeck eq t) ((layer_cast eq t).mpr tl) vlow
+  exact ⟨p,k,eq,v,vl,head⟩
+
+/-- A completed retained middle and its terminal insertion count,
+with a prescribed first component and first b subsequent letters. -/
+structure Completion (b h N : ℕ) (base : ℕ → ℕ) where
+  u : ℕ
+  r : ℕ
+  g : Equiv.Perm (Fin u)
+  t : Equiv.Perm (Fin b)
+  len : u+r=N
+  marked : r<b
+  contains : h≤u
+  valid : Good (frame b (directSum g t))
+  el : Eligible t r
+  cut : CutAt g h
+  initial : ∀ k, k<h+b → atIndex (directSum g t) k=base k
+
+private theorem unique_completion {b h N : ℕ} {base : ℕ → ℕ} (bh : b≤h) :
+    Subsingleton (Completion b h N base) := by
+  constructor
+  rintro ⟨u,r,g,t,len,rb,hu,hg,el,gc,head⟩ ⟨v,r',g',t',len',rb',hv,hg',el',gc',head'⟩
+  have baseEq (k : ℕ) (hk : k<h+b) := (head k hk).trans (head' k hk).symm
+  obtain ⟨eq,er⟩ := unique_marked_sizes g t g' t' rb rb' bh hu hv gc gc' hg hg' el el' baseEq
+    (len.trans len'.symm)
+  subst v
+  subst r'
+  have allEq := agree_through_common_length g t g' t' (by omega) bh hu hv gc gc' hg hg' baseEq
+  have geq : g=g' := by
+    apply Equiv.ext
+    intro i
+    have eq := allEq i.val (by have := i.isLt;omega) (by have := i.isLt;omega)
+    rw [at_left _ _ i.isLt,at_left _ _ i.isLt,at_fin,at_fin] at eq
+    exact Fin.ext eq
+  have teq : t=t' := by
+    apply Equiv.ext
+    intro i
+    have bound : u+i.val<u+b := by have := i.isLt;omega
+    have eq := allEq (u+i.val) bound bound
+    rw [at_right _ _ (by omega) bound,at_right _ _ (by omega) bound,Nat.add_sub_cancel_left,at_fin,at_fin] at eq
+    exact Fin.ext (by omega)
+  subst g'
+  subst t'
+  rfl
+
+private theorem append_one {b h N : ℕ} {base : ℕ → ℕ} (c : Completion b h N base)
+    (layer : Layered c.t) :
+    ∃ next : Completion b h (N+1) base, Layered next.t := by
+  rcases c with ⟨u,r,g,t,len,rb,hu,good,el,gc,initial⟩
+  change Layered t at layer
+  obtain ⟨p,k,eq,v,vl,factor⟩ := first_factor (by omega) t layer
+  subst b
+  change t=directSum (Fin.revPerm : Equiv.Perm (Fin (p+1))) v at factor
+  subst t
+  let a : Equiv.Perm (Fin (p+1)) := Fin.revPerm
+  have firstZero : (directSum a v ((Fin.last p).castAdd k)).val=0 := by rw [directSum_left];exact congrArg Fin.val (Fin.rev_last p)
+  have le : r≤p := by
+    by_contra! bad
+    exact el.2 ((Fin.last p).castAdd k) bad firstZero
+  rcases le.lt_or_eq with less|eq
+  · have allowed : Eligible (directSum a v) (r+1) := by
+      refine ⟨fun i j q ij jq _ => layer.2 i j q ij jq,?_⟩
+      intro i small zero
+      have eq := (directSum a v).injective (Fin.ext (zero.trans firstZero.symm))
+      have vals := congrArg Fin.val eq
+      change i.val=p at vals
+      omega
+    exact ⟨⟨u,r+1,g,directSum a v,by omega,by omega,hu,good,allowed,gc,initial⟩,layer⟩
+  · subst r
+    let aa := rev_layer (p+1)
+    have nextGood := (rotate_layer g a v aa).mpr good
+    have nextLayer := (layered_directSum_iff v a).mpr ⟨vl,aa⟩
+    let next : Completion (k+(p+1)) h (N+1) base :=
+      ⟨u+(p+1),0,directSum g a,directSum v a,by omega,by omega,by omega,nextGood,
+       ⟨fun i j q ij jq _ => nextLayer.2 i j q ij jq,fun _ small => False.elim (Nat.not_lt_zero _ small)⟩,
+       sum_cut g a hu gc,fun i hi => (unchanged g a v (i:=i) (by omega)).trans (initial i (by omega))⟩
+    have permute : k+(p+1)=p+1+k := Nat.add_comm _ _
+    exact Eq.mp (congrArg (fun b' => ∃ y : Completion b' h (N+1) base, Layered y.t) permute)
+      ⟨next,nextLayer⟩
+
+/-- For every valid seed with a layered terminal order, there is exactly
+one completion at *each* larger total length, including after incomplete
+copies of a period. No classification of the seed itself is assumed. -/
+theorem exactly_one_at_every_length {b h : ℕ} (alpha : Equiv.Perm (Fin h)) (sigma : Equiv.Perm (Fin b))
+    (bp : 0<b) (bh : b≤h) (tl : Layered sigma) (valid : Good (frame b (directSum alpha sigma))) (extra : ℕ) :
+    Nat.card (Completion b h (h+extra) (atIndex (directSum alpha sigma)))=1 := by
+  let base := atIndex (directSum alpha sigma)
+  have init : ∃ c : Completion b h h base, Layered c.t :=
+    ⟨⟨h,0,alpha,sigma,by omega,bp,le_rfl,valid,
+        ⟨fun i j q ij jq _ => tl.2 i j q ij jq,fun _ x => False.elim (Nat.not_lt_zero _ x)⟩,
+        fun i => iff_of_true (alpha i).isLt i.isLt,fun _ _ => rfl⟩,tl⟩
+  have exist (d : ℕ) : ∃ c : Completion b h (h+d) base, Layered c.t := by
+    induction d with
+    | zero => simpa using init
+    | succ d ih =>
+      obtain ⟨c,layer⟩ := ih
+      exact append_one c layer
+  obtain ⟨c,_⟩ := exist extra
+  let _ : Subsingleton (Completion b h (h+extra) base) := unique_completion bh
+  let _ : Unique (Completion b h (h+extra) base) := { default := c, uniq := fun _ => Subsingleton.elim _ _ }
+  exact Nat.card_unique
+
+end Continuation
+#print axioms Continuation.exactly_one_at_every_length
+
+namespace LongHead
+open Middle
+
+/-- The order of the b largest values is the inverse of the terminal
+permutation. Avoidance in that interval forces the terminal permutation
+to be layered even in the second long-head family. -/
+theorem seed_terminal_layered {b n : ℕ} (g : Equiv.Perm (Fin (n+1))) (t : Equiv.Perm (Fin b))
+    (bp : 0<b) (short : b<n+1) (ending : g (Fin.last n)=0)
+    (good : Good (frame b (directSum g t))) : Layered t := by
+  let q : Fin (n+1) := ⟨b,short⟩
+  let a := (g q).val+1+b
+  let k := n+1-a
+  have init := (initial_interval g t bp short ending good).1
+  have acap : a≤n+1 := highIntervalBound (b:=b) g q rfl (fun i hi => ((init i).mp hi).1)
+  have eqk : a+k=n+1 := show a+(n+1-a)=n+1 by omega
+  have apos : b<a := show b<(g q).val+1+b by omega
+  have top := (high_positions g t bp short ending good).2.1
+  let ix (i : Fin b) : Fin (n+1) := ⟨k+i.val,by have := i.isLt;omega⟩
+  have rank (i : Fin b) : (g (ix i)).val=n+1-b+(t.symm i).val := by
+    have hi : n+1-b≤(g (ix i)).val := (top (ix i)).mpr
+      (show k≤k+i.val ∧ k+i.val<k+b by have := i.isLt;omega)
+    have eq := high_equation g t bp short ending good (ix i) (show a+(k+i.val)<n+1+b by have := i.isLt;omega)
+    have ge : n+1≤b+(g (ix i)).val := by omega
+    rw [inRight _ _ _ ge] at eq
+    let x : Fin b := ⟨b+(g (ix i)).val-(n+1),by have := (g (ix i)).isLt;omega⟩
+    have eq' : n+1+(t x).val=a+(k+i.val) := eq
+    have equal : t x=i := Fin.ext (by omega)
+    have ex : x=t.symm i := t.injective (equal.trans (t.apply_symm_apply _).symm)
+    have num := congrArg Fin.val ex
+    change b+(g (ix i)).val-(n+1)=(t.symm i).val at num
+    omega
+  have checks := (consecutive_ending_test g t).mp good
+  have inverseAv : Avoids312 t.symm := by
+    intro i j z ij jz bad
+    apply checks.1 (ix i) (ix j) (ix z)
+      (Nat.add_lt_add_left (show i.val<j.val from ij) k) (Nat.add_lt_add_left (show j.val<z.val from jz) k)
+    change (g (ix j)).val<(g (ix z)).val ∧ (g (ix z)).val<(g (ix i)).val
+    rw [rank,rank,rank]
+    exact ⟨Nat.add_lt_add_left bad.1 _,Nat.add_lt_add_left bad.2 _⟩
+  refine ⟨checks.2.1,?_⟩
+  intro i j z ij jz bad
+  apply inverseAv (t z) (t i) (t j) bad.1 bad.2
+  simp only [t.symm_apply_apply]
+  exact ⟨ij,jz⟩
+
+end LongHead
+
+namespace Continuation
+open Middle LongHead
+
+/-- The first h+b letters of a completed middle reproduce the square
+test of its seed. Any completion, at any length, therefore certifies
+the seed's own classical avoidance conditions. -/
+theorem truncate {b h N : ℕ} (alpha : Equiv.Perm (Fin h)) (sigma : Equiv.Perm (Fin b))
+    (c : Completion b h N (atIndex (directSum alpha sigma))) :
+    Good (frame b (directSum alpha sigma)) := by
+  let mid := directSum c.g c.t
+  let seed := directSum alpha sigma
+  have hu := c.contains
+  have input (i : Fin (h+b)) : (mid ⟨i.val,by have := i.isLt;omega⟩).val=(seed i).val := by
+    exact ((at_fin mid ⟨i.val,by have := i.isLt;omega⟩).symm.trans (c.initial i.val i.isLt)).trans (at_fin seed i)
+  have ga := (frame_avoids_iff _).mp c.valid.1
+  have sav : Avoids312 seed := by
+    intro i j k ij jk bad
+    apply ga ⟨i.val,by have := i.isLt;omega⟩ ⟨j.val,by have := j.isLt;omega⟩
+      ⟨k.val,by have := k.isLt;omega⟩ (show i.val<j.val from ij) (show j.val<k.val from jk)
+    change (mid _).val<(mid _).val ∧ (mid _).val<(mid _).val
+    rw [input j,input k,input i]
+    exact bad
+  have sameG (k : ℕ) (kh : k<h) : atIndex c.g k=atIndex alpha k := by
+    have eq := c.initial k (by omega)
+    rw [at_left _ _ (by omega),at_left _ _ kh] at eq
+    exact eq
+  have square (i : Fin (b+h)) : (testWord c.g c.t ⟨i.val,by have := i.isLt;omega⟩).val=(testWord alpha sigma i).val := by
+    rw [word_at,word_at]
+    by_cases early : i.val<b
+    · rw [if_pos early,if_pos early]
+      exact c.initial _ (by omega)
+    · rw [if_neg early,if_neg early,sameG (i.val-b) (by have := i.isLt;omega)]
+      exact c.initial _ (by have := at_lim alpha (show i.val-b<h by have := i.isLt;omega);omega)
+  obtain ⟨aa,sa⟩ := (avoid312_sum alpha sigma).mp sav
+  refine (consecutive_ending_test alpha sigma).mpr ⟨aa,sa,?_⟩
+  intro i j k ij jk bad
+  apply ((consecutive_ending_test c.g c.t).mp c.valid).2.2
+    ⟨i.val,by have := i.isLt;omega⟩ ⟨j.val,by have := j.isLt;omega⟩ ⟨k.val,by have := k.isLt;omega⟩
+    (show i.val<j.val from ij) (show j.val<k.val from jk)
+  change (testWord _ _ _).val<(testWord _ _ _).val ∧ (testWord _ _ _).val<(testWord _ _ _).val
+  rw [square i,square k,square j]
+  exact bad
+
+/-- For genuine long indecomposable seeds the completion count is
+exactly the zero-or-one indicator of the seed square test, at all sizes. -/
+theorem full_seed_count {b n : ℕ} (alpha : Equiv.Perm (Fin (n+1))) (sigma : Equiv.Perm (Fin b))
+    (bp : 0<b) (short : b<n+1) (endInMinimum : alpha (Fin.last n)=0) (extra : ℕ) :
+    Nat.card (Completion b (n+1) (n+1+extra) (atIndex (directSum alpha sigma)))=
+      @ite ℕ (Good (frame b (directSum alpha sigma))) (Classical.propDecidable _) 1 0 := by
+  classical
+  by_cases good : Good (frame b (directSum alpha sigma))
+  · rw [if_pos good]
+    exact exactly_one_at_every_length alpha sigma bp short.le
+      (seed_terminal_layered alpha sigma bp short endInMinimum good) good extra
+  · rw [if_neg good]
+    let _ : IsEmpty (Completion b (n+1) (n+1+extra) (atIndex (directSum alpha sigma))) :=
+      ⟨fun c => good (truncate alpha sigma c)⟩
+    exact Nat.card_of_isEmpty
+
+end Continuation
+#print axioms LongHead.seed_terminal_layered
+#print axioms Continuation.full_seed_count
+
+namespace SimpleHead
+open Continuation Middle
+
+/-- A marked permutation pair in the first longer-head family. The
+seed's maximum occurs in its initial b positions, and the outer length
+is 4b+(s+1)+extra. -/
+structure Family (b s extra : ℕ) where
+  alpha : Equiv.Perm (Fin (b+(s+1)))
+  sigma : Equiv.Perm (Fin b)
+  ends : alpha (Fin.last (b+s))=0
+  early : ∃ i : Fin b, alpha (i.castAdd (s+1))=Fin.last (b+s)
+  body : Completion b (b+(s+1)) (b+(s+1)+extra) (atIndex (directSum alpha sigma))
+
+private theorem make_properties {b : ℕ} (bp : 0<b) (t : Equiv.Perm (Fin b)) (s : ℕ) :
+    make t (s+1) (Fin.last (b+s))=0 ∧
+    ∃ i : Fin b, make t (s+1) (i.castAdd (s+1))=Fin.last (b+s) := by
+  constructor
+  · apply Fin.ext
+    change (make t _ ((Fin.last s).natAdd b)).val=0
+    rw [end_val]
+    change s+1-1-s=0
+    omega
+  · let hi : Fin b := ⟨b-1,by omega⟩
+    refine ⟨t.symm hi,Fin.ext ?_⟩
+    rw [begin_val,t.apply_symm_apply]
+    change s+1+(b-1)=b+s
+    omega
+
+/-- Every marked size in the first longer-head family has exactly one
+permutation pair per layered terminal seed, including all incomplete
+rightmost periods. -/
+theorem family_count {b : ℕ} (bp : 0<b) (s extra : ℕ) : Nat.card (Family b s extra)=2^(b-1) := by
+  classical
+  let f (x : Family b s extra) : {p : Equiv.Perm (Fin b) // Layered p} :=
+    ⟨x.sigma,((classify_maximum_early bp x.alpha x.sigma x.ends x.early).mp
+      (truncate x.alpha x.sigma x.body)).1⟩
+  have bij : Function.Bijective f := by
+    constructor
+    · rintro ⟨a,t,e,m,c⟩ ⟨a',t',e',m',c'⟩ eq
+      have teq : t=t' := congrArg Subtype.val eq
+      subst t'
+      have e1 := ((classify_maximum_early bp a t e m).mp (truncate a t c)).2
+      have e2 := ((classify_maximum_early bp a' t e' m').mp (truncate a' t c')).2
+      have ae : a=a' := e1.trans e2.symm
+      clear e1 e2
+      subst a'
+      have ce : c=c' := (unique_completion (show b≤b+(s+1) by omega)).allEq c c'
+      subst c'
+      rfl
+    · rintro ⟨t,tl⟩
+      let a := make t (s+1)
+      obtain ⟨e,m⟩ := make_properties bp t s
+      have valid := (seed_exact bp t t (s+1)).mpr ⟨tl,rfl⟩
+      have one := exactly_one_at_every_length a t bp (show b≤b+(s+1) by omega) tl valid extra
+      obtain ⟨c⟩ : Nonempty (Completion b (b+(s+1)) (b+(s+1)+extra) (atIndex (directSum a t))) := by
+        by_contra! empty
+        let _ : IsEmpty (Completion b (b+(s+1)) (b+(s+1)+extra) (atIndex (directSum a t))) := empty
+        rw [Nat.card_of_isEmpty] at one
+        contradiction
+      exact ⟨⟨a,t,e,m,c⟩,rfl⟩
+  rw [Nat.card_congr (Equiv.ofBijective f bij),Layers.layered_card]
+
+noncomputable def familySeries : PowerSeries ℤ := PowerSeries.mk fun n =>
+  if 5≤n then
+    ∑ v ∈ Finset.antidiagonal (n-5),
+      ∑ w ∈ Finset.antidiagonal v.2,
+        if 4 ∣ w.1 then (Nat.card (Family (w.1/4+1) v.1 w.2) : ℤ) else 0
+  else 0
+
+/-- The first longer-head summand of the unrestricted enumeration,
+obtained from all its individually counted permutations. -/
+theorem family_generating_function :
+    let x : PowerSeries ℤ := PowerSeries.X
+    (1-x)^2*(1-2*x^4)*familySeries=x^5 := by
+  let x : PowerSeries ℤ := PowerSeries.X
+  let p := Periodic.progression 1 1
+  let q := Periodic.progression 4 2
+  have product : familySeries=x^5*(p*(q*p)) := by
+    apply PowerSeries.ext
+    intro n
+    rw [familySeries,PowerSeries.coeff_mk,show x^5=(PowerSeries.X : PowerSeries ℤ)^5 from rfl,
+      PowerSeries.coeff_X_pow_mul']
+    split_ifs with hn
+    · rw [PowerSeries.coeff_mul]
+      apply Finset.sum_congr rfl
+      intro v _
+      rw [PowerSeries.coeff_mul]
+      simp only [p,q,Periodic.progression,PowerSeries.coeff_mk,one_dvd,if_true,one_pow,one_mul,mul_one]
+      apply Finset.sum_congr rfl
+      intro w _
+      by_cases divides : 4 ∣ w.1
+      · simp [divides,family_count]
+      · simp [divides]
+    · rfl
+  have one : (1-x)*p=1 := by simpa [x,p] using Periodic.progression_identity (d:=1) (by decide) 1
+  have four : (1-2*x^4)*q=1 := by simpa [x,q] using Periodic.progression_identity (d:=4) (by decide) 2
+  change (1-x)^2*(1-2*x^4)*familySeries=x^5
+  rw [product]
+  calc
+    _ = x^5*((1-x)*p)^2*((1-2*x^4)*q) := by ring
+    _ = _ := by rw [one,four];ring
+
+end SimpleHead
+#print axioms SimpleHead.family_count
+#print axioms SimpleHead.family_generating_function
+
+namespace EqualBlocks
+open SimpleHead Continuation Middle
+
+private theorem read_cast {m n : ℕ} (eq : m=n) (p : Equiv.Perm (Fin m)) (i : ℕ) :
+    atIndex (castDeck eq p) i=atIndex p i := by cases eq;rfl
+
+def blocks (B : ℕ) : (count : ℕ) → Equiv.Perm (Fin (count*B))
+  | 0 => Equiv.refl _
+  | c+1 => castDeck (Nat.succ_mul c B).symm (directSum (blocks B c) Fin.revPerm)
+
+private theorem blocks_layer (B c : ℕ) : Layered (blocks B c) := by
+  induction c with
+  | zero =>
+    constructor <;> intro i <;> have impossible := i.isLt <;> simp at impossible
+  | succ c ih =>
+    rw [blocks,layer_cast,layered_directSum_iff]
+    exact ⟨ih,rev_layer B⟩
+
+private theorem block_position {B d c j : ℕ} (dc : d<c) (jb : j<B) : d*B+j<c*B := by
+  have bound := Nat.mul_le_mul_right B (Nat.succ_le_of_lt dc)
+  rw [Nat.succ_mul] at bound
+  omega
+
+private theorem blocks_at {B c d j : ℕ} (dc : d<c) (jb : j<B) :
+    atIndex (blocks B c) (d*B+j)=d*B+(B-1-j) := by
+  induction c with
+  | zero => omega
+  | succ c ih =>
+    rw [blocks,read_cast]
+    by_cases small : d<c
+    · rw [at_left _ _ (block_position small jb),ih small]
+    · have eq : d=c := by omega
+      subst d
+      rw [at_right _ _ (show c*B≤c*B+j by omega) (show c*B+j<c*B+B by omega),Nat.add_sub_cancel_left,
+        atIndex,dif_pos jb]
+      change c*B+(B-(j+1))=_
+      omega
+
+private theorem make_begin {b : ℕ} (p : Equiv.Perm (Fin b)) (s : ℕ) {i : ℕ} (ib : i<b) :
+    atIndex (make p s) i=s+atIndex p i := by
+  rw [atIndex,dif_pos (show i<b+s by omega),atIndex,dif_pos ib]
+  exact begin_val p s ⟨i,ib⟩
+
+private theorem make_end {b : ℕ} (p : Equiv.Perm (Fin b)) (s : ℕ) {i : ℕ} (lo : b≤ i) (lim : i<b+s) :
+    atIndex (make p s) i=b+s-1-i := by
+  rw [atIndex,dif_pos lim]
+  change headVal p s i=_
+  rw [headVal,dif_neg lo.not_gt]
+
+/-- The second longer head has c+1 full descending blocks of length
+b+s, shifted upward by s, followed by all s smaller entries decreasing. -/
+def head (b s c : ℕ) := make (blocks (b+s) (c+1)) s
+
+private theorem within {b s c d j : ℕ} (dc : d<c+1) (jb : j<b+s) :
+    atIndex (head b s c) (d*(b+s)+j)=s+d*(b+s)+(b+s-1-j) := by
+  rw [head,make_begin _ _ (block_position dc jb),blocks_at dc jb]
+  omega
+
+private theorem below {b s c i : ℕ} (lo : (c+1)*(b+s)≤ i) (lim : i<(c+1)*(b+s)+s) :
+    atIndex (head b s c) i=(c+1)*(b+s)+s-1-i :=
+  make_end _ _ lo lim
+
+private theorem rev_at {b i : ℕ} (ib : i<b) : atIndex (Fin.revPerm : Equiv.Perm (Fin b)) i=b-1-i := by
+  rw [atIndex,dif_pos ib]
+  change b-(i+1)=b-1-i
+  omega
+
+/-- The seed's high square word has just one cut, with two increasing
+intervals. The lower interval has exactly 2s values. -/
+private theorem square_values {b s c : ℕ} (bp : 0<b)
+    (i : Fin (b+((c+1)*(b+s)+s))) :
+    (testWord (head b s c) (Fin.revPerm : Equiv.Perm (Fin b)) i).val=
+      if i.val<c*(b+s)+2*b then 2*s+i.val else i.val-(c*(b+s)+2*b) := by
+  let B := b+s
+  have Bpos : 0<B := by dsimp [B];omega
+  have length : (c+1)*(b+s)=c*(b+s)+(b+s) := Nat.succ_mul _ _
+  have bound := i.isLt
+  rw [word_at]
+  by_cases first : i.val<b
+  · rw [if_pos first,if_pos (show i.val<c*(b+s)+2*b by omega),
+      at_left _ _ (show b-1-i.val<(c+1)*(b+s)+s by omega)]
+    have eq := within (b:=b) (s:=s) (d:=0) (c:=c) (j:=b-1-i.val) (by omega) (by omega)
+    simp only [Nat.zero_mul,zero_add,add_zero] at eq
+    omega
+  · rw [if_neg first]
+    let j := i.val-b
+    have jv : b+j=i.val := by dsimp [j];omega
+    by_cases body : j<(c+1)*(b+s)
+    · let d := j/B
+      let e := j%B
+      have ej : e<b+s := Nat.mod_lt _ Bpos
+      have de : d*(b+s)+e=j := by
+        change (j/B)*B+j%B=j
+        rw [Nat.mul_comm,Nat.add_comm,Nat.mod_add_div]
+      have dc : d<c+1 := (Nat.div_lt_iff_lt_mul Bpos).mpr body
+      have image : atIndex (head b s c) (i.val-b)=s+d*(b+s)+(b+s-1-e) := by
+        change atIndex _ j=_
+        rw [←de]
+        exact within dc ej
+      rw [image]
+      have step : (d+1)*(b+s)=d*(b+s)+(b+s) := Nat.succ_mul _ _
+      by_cases before : d<c
+      · have boundD := Nat.mul_le_mul_right (b+s) (Nat.succ_le_of_lt before)
+        change (d+1)*(b+s)≤c*(b+s) at boundD
+        have indexEq : b+(s+d*(b+s)+(b+s-1-e))=(d+1)*(b+s)+(b+s-1-e) := by omega
+        rw [indexEq,at_left _ _ (show (d+1)*(b+s)+(b+s-1-e)<(c+1)*(b+s)+s by omega),
+          within (show d+1<c+1 by omega) (show b+s-1-e<b+s by omega),
+          if_pos (show i.val<c*(b+s)+2*b by omega)]
+        omega
+      · have lastD : d=c := by omega
+        rw [lastD] at de ⊢
+        by_cases es : e<b
+        · rw [at_right _ _ (show (c+1)*(b+s)+s≤b+(s+c*(b+s)+(b+s-1-e)) by omega)
+            (show b+(s+c*(b+s)+(b+s-1-e))<(c+1)*(b+s)+s+b by omega),
+            rev_at (show b+(s+c*(b+s)+(b+s-1-e))-((c+1)*(b+s)+s)<b by omega),
+            if_pos (show i.val<c*(b+s)+2*b by omega)]
+          omega
+        · rw [at_left _ _ (show b+(s+c*(b+s)+(b+s-1-e))<(c+1)*(b+s)+s by omega),
+            below (show (c+1)*(b+s)≤b+(s+c*(b+s)+(b+s-1-e)) by omega)
+              (show b+(s+c*(b+s)+(b+s-1-e))<(c+1)*(b+s)+s by omega),
+            if_neg (show ¬i.val<c*(b+s)+2*b by omega)]
+          omega
+    · have lim : i.val-b<(c+1)*(b+s)+s := by omega
+      rw [below (show (c+1)*(b+s)≤ i.val-b from Nat.le_of_not_gt body) lim]
+      have xsmall : b+((c+1)*(b+s)+s-1-(i.val-b))<b+s := by dsimp [j] at body;omega
+      rw [at_left _ _ (show b+((c+1)*(b+s)+s-1-(i.val-b))<(c+1)*(b+s)+s by omega)]
+      have eq := within (b:=b) (s:=s) (d:=0) (c:=c) (by omega) xsmall
+      simp only [Nat.zero_mul,zero_add,add_zero] at eq
+      rw [eq,if_neg (show ¬i.val<c*(b+s)+2*b by dsimp [j] at body;omega)]
+      omega
+
+/-- Every equal-block head prescribed by the fourth structural family
+is realized by a genuine 312-avoider with 132-avoiding square. -/
+theorem seed_good {b s c : ℕ} (bp : 0<b) :
+    Good (frame b (directSum (head b s c) (Fin.revPerm : Equiv.Perm (Fin b)))) := by
+  refine (consecutive_ending_test _ _).mpr ⟨(head_avoids _ _).mpr (blocks_layer _ _).1,(rev_layer _).1,?_⟩
+  intro i j k ij jk bad
+  change i.val<j.val at ij
+  change j.val<k.val at jk
+  change (testWord _ _ _).val<(testWord _ _ _).val ∧ (testWord _ _ _).val<(testWord _ _ _).val at bad
+  rw [square_values bp i,square_values bp k,square_values bp j] at bad
+  have := k.isLt
+  have length : (c+1)*(b+s)=c*(b+s)+(b+s) := Nat.succ_mul _ _
+  split_ifs at bad <;> omega
+
+end EqualBlocks
+#print axioms EqualBlocks.seed_good
+
+namespace LongHead
+open Continuation Middle
+
+/-- All equations below concern the original permutation on positions
+strictly below n. A single structure names the parameters used by
+the interval argument for the second longer-head branch. -/
+structure Routing where
+  n : ℕ
+  b : ℕ
+  r : ℕ
+  k : ℕ
+  f : ℕ → ℕ
+  bpos : 0<b
+  rpos : 0<r
+  kbig : b<k
+  size : n=r+b+k
+  bounded : ∀ i,i<n → f i<n
+  onto : ∀ j,j<n → ∃ i,i<n ∧ f i=j
+  inject : ∀ i j,i<n → j<n → f i=f j → i=j
+  avoids : ∀ i j l,i<j → j<l → l<n → ¬(f j<f l ∧ f l<f i)
+  low : ∀ i,i<n → (i<b ↔ r≤f i ∧ f i<r+b)
+  after : f b=r-1
+  terminal : f (n-1)=0
+  copy : ∀ j,j<k → b+f j<n ∧ f (b+f j)=r+b+j
+  end_band : ∀ i,i<n → (n-b≤f i ↔ k≤ i ∧ i<k+b)
+
+namespace Routing
+variable (c : Routing)
+
+def ReversedBlock (B l : ℕ) : Prop :=
+  ∀ j,j<B → c.f (l*B+j)=(B-c.b)+l*B+(B-1-j)
+
+private theorem propagate {B : ℕ} (width : c.b<B) (shape : c.r+c.b=B+(B-c.b))
+    (first : c.ReversedBlock B 0) (i : ℕ) (allow : i*B≤c.k) : c.ReversedBlock B i := by
+  induction i with
+  | zero => exact first
+  | succ i ih =>
+    have step : (i+1)*B=i*B+B := Nat.succ_mul _ _
+    change (i+1)*B≤c.k at allow
+    have prev := ih (by omega)
+    intro j jb
+    let l := B-1-j
+    have small : l<B := by dsimp [l];omega
+    have back : B-1-l=j := by dsimp [l];omega
+    have eq := (c.copy (i*B+l) (by omega)).2
+    rw [prev l small,back] at eq
+    rw [show c.b+(B-c.b+i*B+j)=(i+1)*B+j by omega] at eq
+    change c.f ((i+1)*B+j)=_
+    rw [eq]
+    dsimp [l]
+    omega
+
+/-- An initial reverse block of the forced half-size propagates.
+A partial final block would place a high value outside the head or
+one of its b largest values outside its compulsory position interval. -/
+theorem no_partial_block {B : ℕ} (width : c.b<B) (shape : c.r+c.b=B+(B-c.b))
+    (first : c.ReversedBlock B 0) : B ∣ c.k := by
+  let m := c.k/B
+  let q := c.k%B
+  have positive : 0<B := by omega
+  have qsmall : q<B := Nat.mod_lt _ positive
+  have mq : m*B+q=c.k := by
+    change (c.k/B)*B+c.k%B=c.k
+    rw [Nat.mul_comm,Nat.add_comm,Nat.mod_add_div]
+  have current := c.propagate width shape first m (by omega)
+  by_cases zero : q=0
+  · exact ⟨m,by rw [←mq,zero,Nat.add_zero,Nat.mul_comm]⟩
+  by_cases stop : q≤c.b
+  · have loc := c.copy (m*B) (by omega)
+    have f := current 0 positive
+    simp only [Nat.add_zero,Nat.sub_zero] at f
+    rw [f] at loc
+    have sz := c.size
+    have z := c.terminal
+    obtain ⟨lim,copy⟩ := loc
+    have same : c.b+(B-c.b+m*B+(B-1))=c.n-1 := by omega
+    rw [same,z] at copy
+    have := c.bpos
+    omega
+  · let j := q-c.b
+    have jb : j<B := by dsimp [j];omega
+    have before : m*B+j<c.k := by dsimp [j];have := c.bpos;omega
+    obtain ⟨lim,output⟩ := c.copy (m*B+j) before
+    have top : c.n-c.b≤c.f (c.b+c.f (m*B+j)) := by rw [output];dsimp [j];have := c.size;omega
+    have wherePos := ((c.end_band _ lim).mp top).2
+    rw [current j jb] at wherePos
+    dsimp [j] at wherePos
+    omega
+
+end Routing
+
+/-- Every good seed outside the already classified maximum-early
+branch supplies these routing data without any extra hypothesis. -/
+noncomputable def routingOfHead {b n : ℕ} (g : Equiv.Perm (Fin (n+1))) (t : Equiv.Perm (Fin b))
+    (bp : 0<b) (short : b<n+1) (ends : g (Fin.last n)=0)
+    (good : Good (frame b (directSum g t))) (late : ∀ i : Fin (n+1), i.val<b → g i≠Fin.last n) : Routing := by
+  let q : Fin (n+1) := ⟨b,short⟩
+  let r := (g q).val+1
+  let k := n+1-(r+b)
+  have init : ∀ i : Fin (n+1), i.val<b ↔ g q<g i ∧ (g i).val≤(g q).val+b :=
+    (initial_interval g t bp short ends good).1
+  have cap : r+b≤n+1 := highIntervalBound (b:=b) g q rfl (fun i hi => ((init i).mp hi).1)
+  have tsize : n+1=r+b+k := by change n+1=r+b+(n+1-(r+b));omega
+  have positions := high_positions g t bp short ends good
+  have far : b<k := by
+    rcases (show k=0 ∨ b<k from positions.2.2) with empty|ok
+    · let x := g.symm (Fin.last n)
+      have xx : g x=Fin.last n := g.apply_symm_apply _
+      have low : x.val<b := (init x).mpr ⟨show (g q).val<(g x).val by
+        rw [xx];change (g q).val<n;dsimp [r] at tsize;omega,by
+        rw [xx];change n≤(g q).val+b;dsimp [r] at tsize;omega⟩
+      exact False.elim (late x low xx)
+    · exact ok
+  refine ⟨n+1,b,r,k,atIndex g,bp,by dsimp [r];omega,far,tsize,fun _ hi => at_lim _ hi,?_,?_,?_,?_,?_,?_,?_,?_⟩
+  · intro j bound
+    let x := g.symm ⟨j,bound⟩
+    exact ⟨x.val,x.isLt,(at_fin g x).trans (congrArg Fin.val (g.apply_symm_apply _))⟩
+  · intro i j hi hj same
+    let x : Fin (n+1) := ⟨i,hi⟩
+    let y : Fin (n+1) := ⟨j,hj⟩
+    have xx := at_fin g x
+    have yy := at_fin g y
+    exact congrArg Fin.val (g.injective (Fin.ext (xx.symm.trans (same.trans yy))))
+  · intro i j l ij jl bounds bad
+    let x : Fin (n+1) := ⟨i,by omega⟩
+    let y : Fin (n+1) := ⟨j,by omega⟩
+    let z : Fin (n+1) := ⟨l,bounds⟩
+    have xx := at_fin g x;have yy := at_fin g y;have zz := at_fin g z
+    apply ((consecutive_ending_test g t).mp good).1 x y z ij jl
+    change (g y).val<(g z).val ∧ (g z).val<(g x).val
+    change atIndex g i=(g x).val at xx
+    change atIndex g j=(g y).val at yy
+    change atIndex g l=(g z).val at zz
+    omega
+  · intro i hi
+    let x : Fin (n+1) := ⟨i,hi⟩
+    have cond := init x
+    have xx := at_fin g x
+    change i<b ↔ (g q).val<(g x).val ∧ (g x).val≤(g q).val+b at cond
+    change atIndex g i=(g x).val at xx
+    dsimp [r];omega
+  · change atIndex g q.val=_
+    rw [at_fin];dsimp [r]
+  · rw [show n+1-1=(Fin.last n).val by change n+1-1=n;omega,at_fin,ends];rfl
+  · intro i small
+    let x : Fin (n+1) := ⟨i,by omega⟩
+    obtain ⟨j,ix,im⟩ := positions.1 x small
+    have xx : atIndex g i=(g x).val := at_fin g x
+    rw [xx,←ix,at_fin]
+    exact ⟨j.isLt,im⟩
+  · intro i lim
+    let x : Fin (n+1) := ⟨i,lim⟩
+    rw [show atIndex g i=(g x).val from at_fin g x]
+    exact positions.2.1 x
+
+namespace Routing
+variable (c : Routing)
+
+def a := c.r+c.b
+def d := c.a+c.b
+
+private theorem capD : c.d<c.n := by dsimp [d,a];have := c.size;have := c.kbig;omega
+
+/-- The b smallest high values occupy the same numerical interval
+of positions. No order choice is assumed inside the interval. -/
+theorem lower_high_band {i : ℕ} (bound : i<c.n) :
+    c.a≤ i ∧ i<c.d ↔ c.a≤c.f i ∧ c.f i<c.d := by
+  have limits := c.size
+  have kb := c.kbig
+  have rp := c.rpos
+  have bp := c.bpos
+  dsimp [d,a]
+  constructor
+  · rintro ⟨lo,hi⟩
+    obtain ⟨j,jbnd,valEq⟩ := c.onto (i-c.b) (by omega)
+    have early : j<c.b := (c.low j jbnd).mpr ⟨by omega,by omega⟩
+    have eq := (c.copy j (by omega)).2
+    rw [show c.b+c.f j=i by omega] at eq
+    omega
+  · rintro ⟨lo,hi⟩
+    let j := c.f i-(c.r+c.b)
+    have js : j<c.b := by dsimp [j];omega
+    have jc := c.copy j (by omega)
+    have arith : c.r+c.b+j=c.f i := by dsimp [j];omega
+    have eq : c.b+c.f j=i := c.inject _ _ jc.1 bound (jc.2.trans arith)
+    have inside := (c.low j (by omega)).mp js
+    omega
+
+private theorem min_high : ∃ j,c.a≤j ∧ j<c.d ∧ c.f j=c.a := by
+  have := c.capD
+  have bp := c.bpos
+  have ad : c.d=c.a+c.b := rfl
+  obtain ⟨j,jn,low⟩ := c.onto c.a (by omega)
+  have pos := (c.lower_high_band jn).mpr ⟨by omega,by omega⟩
+  exact ⟨j,pos.1,pos.2,low⟩
+
+private theorem no_small_after_high {i j : ℕ} (ij : i<j) (jd : j<c.d) (ih : c.a≤c.f i) :
+    c.a≤c.f j := by
+  have cap := c.capD
+  by_contra! low
+  have jb : j<c.a := by
+    by_contra! atEnd
+    exact low.not_ge ((c.lower_high_band (by omega)).mp ⟨atEnd,jd⟩).1
+  have high : c.d≤c.f i := by
+    by_contra! small
+    have late := ((c.lower_high_band (show i<c.n by omega)).mpr ⟨ih,small⟩).1
+    omega
+  obtain ⟨z,za,zd,zero⟩ := c.min_high
+  have ad : c.d=c.a+c.b := rfl
+  have := c.bpos
+  exact c.avoids i j z ij (by omega) (by omega) ⟨by omega,by omega⟩
+
+/-- In the first d places of every nontrivial remaining head the
+low values form one initial interval and the highs one final interval. -/
+theorem front_boundary : ∃ B, c.b<B ∧ B≤c.a ∧
+    ∀ i,i<c.d → (c.f i<c.a ↔ i<B) := by
+  classical
+  have cap := c.capD
+  have ex : ∃ i,i<c.d ∧ c.a≤c.f i := by
+    have ad : c.d=c.a+c.b := rfl
+    have := c.bpos
+    have ar := (c.lower_high_band (show c.a<c.n by omega)).mp ⟨le_rfl,by omega⟩
+    exact ⟨c.a,by omega,ar.1⟩
+  let B := Nat.find ex
+  have earliest : B<c.d ∧ c.a≤c.f B := Nat.find_spec ex
+  have bounds (i : ℕ) (id : i<c.d) : c.f i<c.a ↔ i<B := by
+    constructor
+    · intro sm
+      by_contra! le
+      rcases le.eq_or_lt with eq|lt
+      · subst i;omega
+      · exact sm.not_ge (c.no_small_after_high lt id earliest.2)
+    · intro before
+      by_contra! high
+      exact before.not_ge (Nat.find_min' ex ⟨id,high⟩)
+  have positive := c.bpos
+  have rp := c.rpos
+  have ad : c.d=c.a+c.b := rfl
+  have ar : c.a=c.r+c.b := rfl
+  have small := c.after
+  have after := (bounds c.b (by omega)).mp (by omega)
+  have highAt := ((c.lower_high_band (show c.a<c.n by omega)).mp ⟨le_rfl,by omega⟩).1
+  exact ⟨B,after,by have := bounds c.a (by omega);omega,bounds⟩
+
+private theorem length_of_bijection {l u L U : ℕ} (g : ℕ → ℕ)
+    (inside : ∀ i,l≤ i → i<u → L≤g i ∧ g i<U)
+    (unique : ∀ i j,l≤ i → i<u → l≤j → j<u → g i=g j → i=j)
+    (full : ∀ y,L≤y → y<U → ∃ i,l≤ i ∧ i<u ∧ g i=y) : u-l=U-L := by
+  have h : (Finset.Ico l u).card=(Finset.Ico L U).card := by
+    apply Finset.card_bij (fun i _ => g i)
+    · simpa only [Finset.mem_Ico, and_imp] using inside
+    · intro x hx y hy eq
+      exact unique x y (Finset.mem_Ico.mp hx).1 (Finset.mem_Ico.mp hx).2
+        (Finset.mem_Ico.mp hy).1 (Finset.mem_Ico.mp hy).2 eq
+    · intro y hy
+      obtain ⟨x,lx,xu,eq⟩ := full y (Finset.mem_Ico.mp hy).1 (Finset.mem_Ico.mp hy).2
+      exact ⟨x,Finset.mem_Ico.mpr ⟨lx,xu⟩,eq⟩
+  simpa only [Nat.card_Ico] using h
+
+private theorem wide_boundary {B : ℕ} (Bbound : B≤c.a)
+    (front : ∀ i,i<c.d → (c.f i<c.a ↔ i<B)) (crosses : c.d≤c.k) : c.d=2*B := by
+  have cap := c.capD
+  have bp := c.bpos
+  have rp := c.rpos
+  have kb := c.kbig
+  have size := c.size
+  have ar : c.a=c.r+c.b := rfl
+  have dr : c.d=c.a+c.b := rfl
+  have low := (c.low 0 (by omega)).mp bp
+  have high := c.copy 0 (by omega)
+  have third := c.copy (c.b+c.f 0) (by omega)
+  have dn : c.b+c.f (c.b+c.f 0)=c.d := by omega
+  rw [dn] at third
+  have outer (i : ℕ) (id : i<c.d) : c.f i<c.a+c.d := by
+    by_contra! bad
+    have ia : i<c.a := by
+      by_contra! lo
+      have := ((c.lower_high_band (by omega)).mp ⟨lo,id⟩).2
+      omega
+    obtain ⟨v,first,last,atMin⟩ := c.min_high
+    exact c.avoids i v c.d (by omega) last cap ⟨by omega,by omega⟩
+  have len := @length_of_bijection 0 B B c.d (fun i => c.b+c.f i) (by
+    intro i _ lt
+    have sm := (front i (by omega)).mpr lt
+    have eq := c.copy i (by omega)
+    have bound : c.b+c.f i<c.d := by omega
+    have := front (c.b+c.f i) bound
+    omega) (by
+    intro i j _ hi _ hj same
+    exact c.inject i j (by omega) (by omega) (by omega)) (by
+    intro y lo hi
+    have large : c.a≤c.f y := by have := front y hi;omega
+    have limit := outer y hi
+    let j := c.f y-c.a
+    have jb : j<c.d := by dsimp [j];omega
+    have eq := c.copy j (by omega)
+    have arith : c.r+c.b+j=c.f y := by dsimp [j];omega
+    have im : c.b+c.f j=y := c.inject _ _ eq.1 (by omega) (eq.2.trans arith)
+    have before := (front j jb).mp (by omega)
+    exact ⟨j,by omega,before,im⟩)
+  omega
+
+private theorem band_intersection :
+    min c.d (c.k+c.b)-max c.a c.k=c.d-(c.n-c.b) := by
+  have cap := c.capD
+  have kb := c.kbig
+  have sz := c.size
+  have ar : c.a=c.r+c.b := rfl
+  have dr : c.d=c.a+c.b := rfl
+  apply length_of_bijection c.f
+  · intro i l u
+    have bnd : i<c.n := by omega
+    have one := (c.lower_high_band bnd).mp (by omega)
+    have two := (c.end_band i bnd).mpr (by omega)
+    omega
+  · intro i j _ hi _ hj same
+    exact c.inject _ _ (by omega) (by omega) same
+  · intro y l u
+    obtain ⟨i,il,eq⟩ := c.onto y (by omega)
+    have one := (c.lower_high_band il).mpr (by omega)
+    have two := (c.end_band i il).mp (by omega)
+    exact ⟨i,by omega,by omega,eq⟩
+
+private theorem early_max {B : ℕ} (front : ∀ i,i<c.d → (c.f i<c.a ↔ i<B))
+    (short : c.k<c.d) :
+    c.k<c.a ∧ c.k≤B ∧ c.d-B=c.k := by
+  have cap := c.capD
+  have kb := c.kbig
+  have sz := c.size
+  have bp := c.bpos
+  have rp := c.rpos
+  have ar : c.a=c.r+c.b := rfl
+  have dr : c.d=c.a+c.b := rfl
+  have intersect := c.band_intersection
+  have ka : c.k<c.a := by omega
+  obtain ⟨m,mn,maximum⟩ := c.onto (c.n-1) (by omega)
+  have mt := (c.end_band m mn).mp (by omega)
+  have ma : m<c.a := by
+    by_contra! later
+    have fh := (c.lower_high_band mn).mp ⟨later,by omega⟩
+    omega
+  obtain ⟨v,va,vd,minval⟩ := c.min_high
+  have highWithin (i : ℕ) (bound : i<c.n) (val : c.a≤c.f i) : i<c.d := by
+    by_contra! late
+    have boundval := c.bounded i bound
+    have ind1 : i≠v := by omega
+    have ind2 : i≠m := by omega
+    have ne1 : c.f i≠c.f v := fun h => ind1 (c.inject _ _ bound (by omega) h)
+    have ne2 : c.f i≠c.f m := fun h => ind2 (c.inject _ _ bound mn h)
+    exact c.avoids m v i (by omega) (by omega) bound ⟨by omega,by omega⟩
+  have allLow (i : ℕ) (ik : i<c.k) : i<B := by
+    have eq := c.copy i ik
+    have yd := highWithin _ eq.1 (by omega)
+    exact (front i (by omega)).mp (by omega)
+  have len := @length_of_bijection B c.d c.a c.n c.f (by
+    intro i lo hi
+    have := front i hi
+    exact ⟨by omega,c.bounded i (by omega)⟩) (by
+    intro i j _ hi _ hj eq
+    exact c.inject _ _ (by omega) (by omega) eq) (by
+    intro y lo hi
+    obtain ⟨i,il,eq⟩ := c.onto y hi
+    have id := highWithin i il (by omega)
+    have := front i id
+    exact ⟨i,by omega,id,eq⟩)
+  exact ⟨ka,by by_contra! h;have := allLow B h;omega,by omega⟩
+
+private theorem low_rank {B : ℕ} (Bbound : B≤c.a)
+    (front : ∀ i,i<c.d → (c.f i<c.a ↔ i<B)) {i : ℕ} (start : c.b≤ i) (stop : i<B) :
+    c.f i=c.a-1-i := by
+  have cap := c.capD
+  have bp := c.bpos
+  have ar : c.a=c.r+c.b := rfl
+  have dr : c.d=c.a+c.b := rfl
+  have initial := (c.low 0 (by omega)).mp bp
+  have upper (j : ℕ) (bj : c.b≤j) (jb : j<B) : c.f j<c.r := by
+    have := (front j (by omega)).mpr jb
+    have := c.low j (by omega)
+    omega
+  have ilow := upper i start stop
+  have len := @length_of_bijection c.b (i+1) (c.f i) c.r c.f (by
+    intro j bj ji
+    have jlow := upper j bj (by omega)
+    refine ⟨?_,jlow⟩
+    by_contra! bad
+    have ne : j≠i := fun h => by subst j;omega
+    exact c.avoids 0 j i (by omega) (by omega) (by omega) ⟨bad,by omega⟩) (by
+    intro j l _ hj _ hl eq
+    exact c.inject j l (by omega) (by omega) eq) (by
+    intro y lo hi
+    obtain ⟨j,jn,eq⟩ := c.onto y (by omega)
+    have bj : c.b≤j := by have := c.low j jn;omega
+    refine ⟨j,bj,?_,eq⟩
+    by_contra! bad
+    have ne : c.f i≠c.f j := fun h => by have := c.inject i j (by omega) jn h;omega
+    exact c.avoids 0 i j (by omega) (by omega) jn ⟨by omega,by omega⟩)
+  omega
+
+private theorem boundary_midpoint {B : ℕ} (Bbound : B≤c.a)
+    (front : ∀ i,i<c.d → (c.f i<c.a ↔ i<B)) :
+    c.d=2*B ∧ B≤c.k := by
+  have cap := c.capD
+  have kb := c.kbig
+  have sz := c.size
+  have bp := c.bpos
+  have rp := c.rpos
+  have ar : c.a=c.r+c.b := rfl
+  have dr : c.d=c.a+c.b := rfl
+  by_cases long : c.d≤c.k
+  · exact ⟨c.wide_boundary Bbound front long,by omega⟩
+  · have ⟨ka,kB,sizes⟩ := c.early_max front (by omega)
+    by_cases overlap : c.k<2*c.b
+    · have := c.band_intersection
+      omega
+    · let j := c.k-c.b
+      have bj : c.b≤j := by dsimp [j];omega
+      have jbnd : j<c.k := by dsimp [j];omega
+      have rank := c.low_rank Bbound front bj (by omega)
+      have eq := c.copy j jbnd
+      have jeq : j=c.k-c.b := rfl
+      have tail := (c.end_band _ eq.1).mp (by omega)
+      omega
+
+/-- The first block reverses an entire interval. The high value at B,
+which precedes the lowest b high values, forces their order. -/
+private theorem first_reversed {B : ℕ} (width : c.b<B) (Bbound : B≤c.a)
+    (front : ∀ i,i<c.d → (c.f i<c.a ↔ i<B)) (midpoint : c.d=2*B) :
+    c.ReversedBlock B 0 := by
+  have cap := c.capD
+  have kb := c.kbig
+  have bp := c.bpos
+  have ar : c.a=c.r+c.b := rfl
+  have dr : c.d=c.a+c.b := rfl
+  have strict : B<c.a := by omega
+  have firstHigh : c.d≤c.f B := by
+    have iff1 := front B (by omega)
+    have iff2 := c.lower_high_band (show B<c.n by omega)
+    omega
+  have descend {i j : ℕ} (ij : i<j) (jb : j<c.b) : c.f j<c.f i := by
+    have si := (c.low i (by omega)).mp (show i<c.b by omega)
+    have sj := (c.low j (by omega)).mp jb
+    have pi := c.copy i (by omega)
+    have pj := c.copy j (by omega)
+    by_contra! opposite
+    have ne : c.f i≠c.f j := fun h => by have := c.inject i j (by omega) (by omega) h;omega
+    exact c.avoids B (c.b+c.f i) (c.b+c.f j) (by omega) (by omega) pj.1 ⟨by omega,by omega⟩
+  intro i ib
+  simp only [Nat.zero_mul,Nat.zero_add,Nat.add_zero]
+  by_cases early : i<c.b
+  · have fi := (c.low i (by omega)).mp early
+    have sizes := @length_of_bijection 0 (i+1) (c.f i) c.a c.f (by
+      intro j _ ji
+      have fj := (c.low j (by omega)).mp (show j<c.b by omega)
+      rcases (show j≤ i by omega).eq_or_lt with eq|lt
+      · subst j;omega
+      · have := descend lt early;omega) (by
+      intro x y _ bx _ byy eq
+      exact c.inject x y (by omega) (by omega) eq) (by
+      intro y lo hi
+      obtain ⟨x,xn,valu⟩ := c.onto y (by omega)
+      have xb := (c.low x xn).mpr (by omega)
+      refine ⟨x,Nat.zero_le _,?_,valu⟩
+      by_contra! bad
+      have := descend (show i<x by omega) xb
+      omega)
+    omega
+  · have := c.low_rank Bbound front (by omega : c.b≤ i) ib
+    omega
+
+/-- Every remaining long head has complete equal-length descending blocks.
+The block width and its divisibility are conclusions from square avoidance. -/
+theorem complete_blocks :
+    ∃ B, c.b<B ∧ c.d=2*B ∧ B ∣ c.k ∧
+      ∀ i,i*B≤c.k → c.ReversedBlock B i := by
+  obtain ⟨B,bb,ba,front⟩ := c.front_boundary
+  obtain ⟨mid,bk⟩ := c.boundary_midpoint ba front
+  have first := c.first_reversed bb ba front mid
+  have shape : c.r+c.b=B+(B-c.b) := by
+    change c.r+c.b+c.b=2*B at mid
+    omega
+  exact ⟨B,bb,mid,c.no_partial_block bb shape first,c.propagate bb shape first⟩
+
+/-- The trailing low values occupy one decreasing interval as well. -/
+theorem exact_block_profile : ∃ B m, c.b<B ∧ 0<m ∧
+    c.k=m*B ∧ c.n=(m+1)*B+(B-c.b) ∧
+    (∀ l,l≤m → c.ReversedBlock B l) ∧
+    ∀ i,(m+1)*B≤ i → i<c.n → c.f i=c.n-1-i := by
+  obtain ⟨B,width,mid,⟨m,mult⟩,blocks⟩ := c.complete_blocks
+  have ksize : c.k=m*B := by simpa only [Nat.mul_comm] using mult
+  have bp := c.bpos
+  have kb := c.kbig
+  have sz := c.size
+  have ar : c.a=c.r+c.b := rfl
+  have dr : c.d=c.a+c.b := rfl
+  have mp : 0<m := by
+    by_contra! zero
+    have mz : m=0 := by omega
+    rw [mz,Nat.zero_mul] at ksize
+    omega
+  have step : (m+1)*B=m*B+B := Nat.succ_mul _ _
+  have nsize : c.n=(m+1)*B+(B-c.b) := by omega
+  have all (l : ℕ) (lm : l≤m) : c.ReversedBlock B l :=
+    blocks l (ksize ▸ Nat.mul_le_mul_right B lm)
+  have positive : 0<B := by omega
+  have largest := all m le_rfl 0 positive
+  simp only [Nat.add_zero,Nat.sub_zero] at largest
+  have lower (i : ℕ) (ib : i<(m+1)*B) : B-c.b≤c.f i := by
+    let l := i/B
+    let j := i%B
+    have lens : l*B+j=i := by
+      dsimp [l,j];rw [Nat.mul_comm,Nat.add_comm,Nat.mod_add_div]
+    have bound : l<m+1 := (Nat.div_lt_iff_lt_mul positive).mpr ib
+    have val := all l (by omega) j (Nat.mod_lt _ positive)
+    rw [lens] at val
+    omega
+  have upper (i : ℕ) (start : (m+1)*B≤ i) (ib : i<c.n) : c.f i<B-c.b := by
+    by_contra! high
+    have fi := c.bounded i ib
+    let l := (c.f i-(B-c.b))/B
+    let p := (c.f i-(B-c.b))%B
+    have lens : l*B+p=c.f i-(B-c.b) := by
+      dsimp [l,p];rw [Nat.mul_comm,Nat.add_comm,Nat.mod_add_div]
+    have bound : l<m+1 := (Nat.div_lt_iff_lt_mul positive).mpr (by omega)
+    have pend : p<B := Nat.mod_lt _ positive
+    have val := all l (by omega) (B-1-p) (by omega)
+    have limit := Nat.mul_le_mul_right B (show l≤m by omega)
+    have pos : l*B+(B-1-p)=i := c.inject _ i (by omega) ib (by omega)
+    omega
+  refine ⟨B,m,width,mp,ksize,nsize,all,?_⟩
+  intro i start ib
+  have fi := upper i start ib
+  have decreasing (x y : ℕ) (lo : (m+1)*B≤x) (xy : x<y) (yn : y<c.n) : c.f y<c.f x := by
+    have bound := upper y (by omega) yn
+    have ne : c.f x≠c.f y := fun h => by have := c.inject x y (by omega) yn h;omega
+    by_contra! rises
+    exact c.avoids (m*B) x y (by omega) xy yn ⟨by omega,by omega⟩
+  have sizes := @length_of_bijection i c.n 0 (c.f i+1) c.f (by
+    intro j ij jn
+    rcases ij.eq_or_lt with eq|lt
+    · subst j;omega
+    · have := decreasing i j start lt jn;omega) (by
+    intro j l _ jn _ ln eq
+    exact c.inject j l jn ln eq) (by
+    intro y _ yl
+    obtain ⟨j,jn,eq⟩ := c.onto y (by omega)
+    have after : (m+1)*B≤j := by by_contra! early;have := lower j early;omega
+    refine ⟨j,?_,jn,eq⟩
+    by_contra! before
+    have := decreasing j i after before ib
+    omega)
+  omega
+
+end Routing
+
+/-- The full late-maximum branch on an actual good seed: all blocks of
+the first component, its final low interval, and the entire terminal
+permutation are forced by three positive integer parameters. -/
+theorem classify_maximum_late {b n : ℕ} (g : Equiv.Perm (Fin (n+1))) (t : Equiv.Perm (Fin b))
+    (bp : 0<b) (short : b<n+1) (ends : g (Fin.last n)=0)
+    (good : Good (frame b (directSum g t))) (late : ∀ i : Fin (n+1), i.val<b → g i≠Fin.last n) :
+    ∃ s m, 0<s ∧ 0<m ∧ n+1=(m+1)*(b+s)+s ∧ t=Fin.revPerm ∧
+      ∀ i,i<n+1 → atIndex g i=atIndex (EqualBlocks.head b s m) i := by
+  let c := routingOfHead g t bp short ends good late
+  have cn : c.n=n+1 := rfl
+  have cb : c.b=b := rfl
+  have cf (i : ℕ) : c.f i=atIndex g i := rfl
+  have cr : c.r=(g ⟨b,short⟩).val+1 := rfl
+  obtain ⟨B,m,bb,mp,mult,sz,blocks,finish⟩ := c.exact_block_profile
+  let s := B-b
+  have spos : 0<s := by dsimp [s];omega
+  have Bs : B=b+s := by dsimp [s];omega
+  have base : B-c.b=s := by rw [cb]
+  have csz := c.size
+  have Bp : 0<B := by omega
+  have step : (m+1)*B=m*B+B := Nat.succ_mul _ _
+  have length : n+1=(m+1)*(b+s)+s := by rw [←Bs,←base,←cn];exact sz
+  refine ⟨s,m,spos,mp,length,?_,?_⟩
+  · ext i
+    let j := b-1-i.val
+    have ib := i.isLt
+    have jb : j<b := by dsimp [j];omega
+    let x : Fin (n+1) := ⟨m*B+j,by omega⟩
+    have atX := blocks m le_rfl j (by omega)
+    have xval : x.val=m*B+j := rfl
+    have fx : (g x).val=c.f (m*B+j) := (at_fin g x).symm
+    have jval : j=b-1-i.val := rfl
+    have ix : offset b (g x)=i.natAdd (n+1) := by
+      apply Fin.ext
+      change b+(g x).val=n+1+i.val
+      omega
+    have lim : (g ⟨b,short⟩).val+1+b+x.val<n+1+b := by omega
+    have eq := high_equation g t bp short ends good x lim
+    rw [ix,directSum_right] at eq
+    change n+1+(t i).val=(g ⟨b,short⟩).val+1+b+x.val at eq
+    change (t i).val=b-(i.val+1)
+    omega
+  · intro i lim
+    by_cases small : i<(m+1)*B
+    · let l := i/B
+      let j := i%B
+      have lj : l*B+j=i := by dsimp [l,j];rw [Nat.mul_comm,Nat.add_comm,Nat.mod_add_div]
+      have lb : l<m+1 := (Nat.div_lt_iff_lt_mul Bp).mpr small
+      have jb : j<B := Nat.mod_lt _ Bp
+      have actual := blocks l (by omega) j jb
+      rw [lj,base,cf] at actual
+      have sample := EqualBlocks.within (b:=b) (s:=s) (c:=m) (j:=j) lb (by omega)
+      rw [Bs] at lj actual
+      rw [lj] at sample
+      omega
+    · have actual := finish i (by omega) (by omega)
+      rw [cf,cn] at actual
+      have sample := EqualBlocks.below (b:=b) (s:=s) (c:=m) (i:=i) (by rw [←Bs];omega) (by omega)
+      omega
+
+end LongHead
+#print axioms LongHead.Routing.no_partial_block
+#print axioms LongHead.routingOfHead
+#print axioms LongHead.Routing.front_boundary
+#print axioms LongHead.Routing.complete_blocks
+#print axioms LongHead.Routing.exact_block_profile
+#print axioms LongHead.classify_maximum_late
+
+namespace EqualBlocks
+open Middle Continuation LongHead
+
+structure Family (b n extra : ℕ) where
+  alpha : Equiv.Perm (Fin (n+1))
+  sigma : Equiv.Perm (Fin b)
+  ends : alpha (Fin.last n)=0
+  late : ∀ i : Fin (n+1), i.val<b → alpha i≠Fin.last n
+  body : Completion b (n+1) (n+1+extra) (atIndex (directSum alpha sigma))
+
+def Parameters (b h : ℕ) := {p : ℕ×ℕ // 0<p.1 ∧ 0<p.2 ∧ h=(p.2+1)*(b+p.1)+p.1}
+
+private def deck {b n : ℕ} (p : Parameters b (n+1)) : Equiv.Perm (Fin (n+1)) :=
+  castDeck p.property.2.2.symm (head b p.val.1 p.val.2)
+
+private theorem deck_read {b n : ℕ} (p : Parameters b (n+1)) (i : ℕ) :
+    atIndex (deck p) i=atIndex (head b p.val.1 p.val.2) i :=
+  read_cast _ _ _
+
+private theorem frame_seed_cast {b m n : ℕ} (eq : m=n) (p : Equiv.Perm (Fin m)) (t : Equiv.Perm (Fin b)) :
+    Good (frame b (directSum (castDeck eq p) t)) ↔ Good (frame b (directSum p t)) := by
+  cases eq
+  rfl
+
+private theorem deck_valid {b n : ℕ} (bp : 0<b) (p : Parameters b (n+1)) :
+    Good (frame b (directSum (deck p) (Fin.revPerm : Equiv.Perm (Fin b)))) :=
+  (frame_seed_cast _ _ _).mpr (seed_good bp)
+
+private theorem deck_properties {b n : ℕ} (bp : 0<b) (p : Parameters b (n+1)) :
+    deck p (Fin.last n)=0 ∧ ∀ i : Fin (n+1),i.val<b → deck p i≠Fin.last n := by
+  obtain ⟨sp,mp,size⟩ := p.property
+  let s := p.val.1
+  let m := p.val.2
+  change n+1=(m+1)*(b+s)+s at size
+  have two : (1+1)*(b+s)≤(m+1)*(b+s) := Nat.mul_le_mul_right _ (by omega)
+  constructor
+  · apply Fin.ext
+    have one := (at_fin (deck p) (Fin.last n)).symm.trans (deck_read p n)
+    have bottom := below (b:=b) (s:=s) (c:=m) (i:=n) (by omega) (by omega)
+    change (deck p (Fin.last n)).val=0
+    change (deck p (Fin.last n)).val=atIndex (head b s m) n at one
+    omega
+  · intro i small eq
+    have one := (at_fin (deck p) i).symm.trans (deck_read p i.val)
+    have sample := within (b:=b) (s:=s) (c:=m) (d:=0) (j:=i.val) (by omega) (by omega)
+    simp only [Nat.zero_mul,Nat.zero_add,Nat.add_zero] at sample
+    change (deck p i).val=atIndex (head b s m) i.val at one
+    have im : (deck p i).val=n := congrArg Fin.val eq
+    change 2*(b+s)≤(m+1)*(b+s) at two
+    omega
+
+private theorem deck_injective {b n : ℕ} (bp : 0<b) : Function.Injective (@deck b n) := by
+  rintro ⟨⟨s,m⟩,sp,mp,sz⟩ ⟨⟨t,l⟩,tp,lp,lz⟩ eq
+  have onZero := congrArg (fun p : Equiv.Perm (Fin (n+1)) => atIndex p 0) eq
+  simp only [deck,read_cast] at onZero
+  have a := within (b:=b) (s:=s) (c:=m) (d:=0) (j:=0) (by omega) (by omega)
+  have b' := within (b:=b) (s:=t) (c:=l) (d:=0) (j:=0) (by omega) (by omega)
+  simp only [Nat.zero_mul,Nat.add_zero,Nat.sub_zero] at a b'
+  change atIndex (head b s m) 0=atIndex (head b t l) 0 at onZero
+  have st : s=t := by omega
+  subst t
+  change n+1=(m+1)*(b+s)+s at sz
+  change n+1=(l+1)*(b+s)+s at lz
+  have ml : m+1=l+1 := Nat.eq_of_mul_eq_mul_right (by omega : 0<b+s) (by omega)
+  have equal : m=l := by omega
+  subst l
+  rfl
+
+private theorem deck_of_late {b n extra : ℕ} (bp : 0<b) (short : b<n+1) (x : Family b n extra) :
+    ∃ p : Parameters b (n+1), deck p=x.alpha ∧ x.sigma=Fin.revPerm := by
+  obtain ⟨s,m,sp,mp,sz,tv,inputs⟩ := classify_maximum_late x.alpha x.sigma bp short x.ends
+    (truncate x.alpha x.sigma x.body) x.late
+  let p : Parameters b (n+1) := ⟨⟨s,m⟩,sp,mp,sz⟩
+  refine ⟨p,?_,tv⟩
+  ext i
+  have eq := (at_fin (deck p) i).symm.trans (deck_read p i.val)
+  exact eq.trans ((inputs i.val i.isLt).symm.trans (at_fin _ _))
+
+/-- Each positive equal-block parameter pair gives one actual completion
+at the prescribed size, and each such completion determines the pair. -/
+theorem family_count {b n : ℕ} (bp : 0<b) (short : b<n+1) (extra : ℕ) :
+    Nat.card (Family b n extra)=Nat.card (Parameters b (n+1)) := by
+  classical
+  let code (x : Family b n extra) : Parameters b (n+1) := Classical.choose (deck_of_late bp short x)
+  have spec (x : Family b n extra) : deck (code x)=x.alpha ∧ x.sigma=Fin.revPerm :=
+    Classical.choose_spec (deck_of_late bp short x)
+  have bij : Function.Bijective code := by
+    constructor
+    · rintro ⟨a,t,en,l,c⟩ ⟨a',t',en',l',c'⟩ eq
+      obtain ⟨head,tail⟩ := spec ⟨a,t,en,l,c⟩
+      obtain ⟨head',tail'⟩ := spec ⟨a',t',en',l',c'⟩
+      have ae : a=a' := head.symm.trans ((congrArg deck eq).trans head')
+      have te : t=t' := tail.trans tail'.symm
+      subst a'
+      subst t'
+      have ce := (unique_completion short.le).allEq c c'
+      subst c'
+      rfl
+    · intro p
+      have prop := deck_properties bp p
+      have one := exactly_one_at_every_length (deck p) Fin.revPerm bp short.le
+        (rev_layer b) (deck_valid bp p) extra
+      obtain ⟨c⟩ : Nonempty (Completion b (n+1) (n+1+extra) (atIndex (directSum (deck p) (Fin.revPerm : Equiv.Perm (Fin b))))) := by
+        by_contra! empty
+        let _ : IsEmpty (Completion b (n+1) (n+1+extra) (atIndex (directSum (deck p) (Fin.revPerm : Equiv.Perm (Fin b))))) := empty
+        rw [Nat.card_of_isEmpty] at one
+        contradiction
+      let x : Family b n extra := ⟨deck p,Fin.revPerm,prop.1,prop.2,c⟩
+      exact ⟨x,deck_injective bp (spec x).1⟩
+  exact Nat.card_congr (Equiv.ofBijective code bij)
+
+/-- Allowed widths of the equal descending blocks at a fixed seed size. -/
+def widths (b h : ℕ) : Finset ℕ :=
+  (Finset.Ioc b (h+b)).filter fun B => 3*B≤h+b ∧ B ∣ h+b
+
+private theorem parameter_width {b h : ℕ} (p : Parameters b h) :
+    b+p.val.1 ∈ widths b h := by
+  obtain ⟨sp,mp,size⟩ := p.property
+  let B := b+p.val.1
+  have fact : h+b=(p.val.2+2)*B := by
+    have step : (p.val.2+2)*B=(p.val.2+1)*B+B := Nat.succ_mul _ _
+    change h=(p.val.2+1)*B+p.val.1 at size
+    have base : B=b+p.val.1 := rfl
+    omega
+  have lo := Nat.mul_le_mul_right B (show 3≤p.val.2+2 by omega)
+  change B ∈ widths b h
+  simp only [widths,Finset.mem_filter,Finset.mem_Ioc]
+  refine ⟨⟨by dsimp [B];omega,by omega⟩,by omega,?_⟩
+  exact ⟨p.val.2+2,fact.trans (Nat.mul_comm _ _)⟩
+
+/-- At any fixed extension length the second longer-head contribution
+is the number of divisors B of h+b with b<B and 3B≤h+b. -/
+theorem divisor_count {b n : ℕ} (bp : 0<b) (short : b<n+1) (extra : ℕ) :
+    Nat.card (Family b n extra)=(widths b (n+1)).card := by
+  rw [family_count bp short]
+  let h := n+1
+  let f (p : Parameters b h) : ↥(widths b h) := ⟨b+p.val.1,parameter_width p⟩
+  have bij : Function.Bijective f := by
+    constructor
+    · rintro ⟨⟨s,m⟩,sp,mp,size⟩ ⟨⟨t,l⟩,tp,lp,sz⟩ eq
+      have same := congrArg Subtype.val eq
+      change b+s=b+t at same
+      have st : s=t := by omega
+      subst t
+      change h=(m+1)*(b+s)+s at size
+      change h=(l+1)*(b+s)+s at sz
+      have equal : m+1=l+1 := Nat.eq_of_mul_eq_mul_right (by omega : 0<b+s) (by omega)
+      have eq2 : m=l := by omega
+      subst l
+      rfl
+    · rintro ⟨B,valid⟩
+      obtain ⟨⟨lo,_⟩,big,⟨k,fact⟩⟩ : (b<B ∧ B≤h+b) ∧ 3*B≤h+b ∧ B ∣ h+b := by
+        simpa only [widths,Finset.mem_filter,Finset.mem_Ioc] using valid
+      have large : 3≤k := by
+        by_contra! bad
+        have u := Nat.mul_le_mul_left B (show k≤2 by omega)
+        omega
+      let s := B-b
+      let m := k-2
+      have widen : b+s=B := by dsimp [s];omega
+      have quot : k=(m+1)+1 := by dsimp [m];omega
+      have product : (m+1)*B+B=h+b := by
+        calc
+          _ = ((m+1)+1)*B := (Nat.succ_mul _ _).symm
+          _ = k*B := by rw [←quot]
+          _ = h+b := (Nat.mul_comm _ _).trans fact.symm
+      have size : h=(m+1)*(b+s)+s := by rw [widen];dsimp [s];omega
+      refine ⟨⟨⟨s,m⟩,by dsimp [s];omega,by dsimp [m];omega,size⟩,Subtype.ext widen⟩
+  simpa only [Nat.card_eq_fintype_card,Fintype.card_coe] using Nat.card_congr (Equiv.ofBijective f bij)
+
+end EqualBlocks
+#print axioms EqualBlocks.family_count
+#print axioms EqualBlocks.divisor_count
+namespace EqualBlocks
+open PowerSeries Periodic
+
+private noncomputable abbrev x : PowerSeries ℤ := X
+
+private noncomputable def widthSeeds (B : ℕ) : PowerSeries ℤ :=
+  (∑ j ∈ Finset.range (B-1), x^(2*(j+1)))*(x^(3*B)*progression B 1)
+
+private theorem finite_shifts (m : ℕ) :
+    (1-x^2)*(∑ j ∈ Finset.range m, x^(2*(j+1)))=x^2-x^(2*(m+1)) := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ,mul_add,ih,show 2*(m+1+1)=2*(m+1)+2 by omega,pow_add]
+    ring
+
+private theorem by_width {B : ℕ} (pos : 0<B) :
+    (1-x^2)*widthSeeds B =
+      (1-x^2)*(x^B+x^(2*B)-(progression B 1-1))+x^(3*B)+x^(4*B) := by
+  have shift := finite_shifts (B-1)
+  rw [show B-1+1=B by omega] at shift
+  have geom : (1-x^B)*progression B 1=1 := by simpa using progression_identity pos (1 : ℤ)
+  rw [widthSeeds,←mul_assoc,shift]
+  simp only [Nat.mul_comm _ B,pow_mul]
+  linear_combination (x^2*((x^B)^2+x^B+1)-((x^B)^4+(x^B)^3+(x^B)^2+x^B+1)) * (-geom)
+
+/-- Finite coefficientwise sum over positive widths. A width B first
+contributes at degree B or higher in all uses below. -/
+private noncomputable def assemble (A : ℕ → PowerSeries ℤ) : PowerSeries ℤ :=
+  PowerSeries.mk fun n => ∑ j ∈ Finset.range n, coeff n (A (j+1))
+
+private theorem assemble_add (A B : ℕ → PowerSeries ℤ) :
+    assemble (fun j => A j+B j)=assemble A+assemble B := by
+  ext n
+  simp [assemble,Finset.sum_add_distrib]
+
+private theorem assemble_sub (A B : ℕ → PowerSeries ℤ) :
+    assemble (fun j => A j-B j)=assemble A-assemble B := by
+  ext n
+  simp [assemble,Finset.sum_sub_distrib]
+
+private theorem assemble_shift (A : ℕ → PowerSeries ℤ)
+    (order : ∀ B n,n<B → coeff n (A B)=0) (e : ℕ) :
+    assemble (fun j => x^e*A j)=x^e*assemble A := by
+  ext n
+  simp only [assemble,coeff_mk,coeff_X_pow_mul']
+  by_cases en : e≤n
+  · simp only [en,if_true]
+    symm
+    apply Finset.sum_subset (Finset.range_mono (show n-e≤n by omega))
+    intro j _ miss
+    apply order
+    simp only [Finset.mem_range] at miss
+    omega
+  · simp [en]
+
+private theorem assemble_difference (A : ℕ → PowerSeries ℤ)
+    (order : ∀ B n,n<B → coeff n (A B)=0) :
+    assemble (fun B => (1-x^2)*A B)=(1-x^2)*assemble A := by
+  simp only [sub_mul,one_mul]
+  rw [assemble_sub,assemble_shift A order]
+
+private theorem width_order (B n : ℕ) (small : n<B) : coeff n (widthSeeds B)=0 := by
+  unfold widthSeeds
+  rw [mul_left_comm,coeff_X_pow_mul']
+  simp [show ¬3*B≤n by omega]
+
+private noncomputable def rangePiece (B : ℕ) : PowerSeries ℤ := x^B+x^(2*B)-(progression B 1-1)
+
+private theorem rangePiece_order (B n : ℕ) (small : n<B) : coeff n (rangePiece B)=0 := by
+  by_cases zero : n=0
+  · subst n
+    simp [rangePiece,progression,show B≠0 by omega,show 2*B≠0 by omega]
+  · have nd : ¬B ∣ n := fun h => small.not_ge (Nat.le_of_dvd (by omega) h)
+    simp [rangePiece,progression,coeff_X_pow,show n≠B by omega,show n≠2*B by omega,nd,zero]
+
+noncomputable def lambert : PowerSeries ℤ := assemble (fun B => progression B 1-1)
+
+noncomputable def multiples (j : ℕ) : PowerSeries ℤ := assemble (fun B => x^(j*B))
+
+private theorem sum_pieces : assemble rangePiece=multiples 1+multiples 2-lambert := by
+  change assemble (fun B => x^B+x^(2*B)-(progression B 1-1))=_
+  simp only [multiples,one_mul,lambert,assemble_sub,assemble_add]
+
+noncomputable def seedSeries : PowerSeries ℤ := assemble widthSeeds
+
+theorem seed_lambert_identity :
+    (1-x^2)*seedSeries=(1-x^2)*(multiples 1+multiples 2-lambert)+multiples 3+multiples 4 := by
+  rw [seedSeries,←assemble_difference widthSeeds width_order,←sum_pieces,
+    ←assemble_difference rangePiece rangePiece_order,multiples,multiples,←assemble_add,←assemble_add]
+  apply PowerSeries.ext
+  intro n
+  simp only [assemble,coeff_mk]
+  apply Finset.sum_congr rfl
+  intro j _
+  exact congrArg (coeff n) (by_width (Nat.succ_pos j))
+
+theorem multiples_rational {j : ℕ} (jp : 0<j) : (1-x^j)*multiples j=x^j := by
+  have evaluate : multiples j=x^j*progression j 1 := by
+    apply PowerSeries.ext
+    intro n
+    simp only [multiples,assemble,coeff_mk,coeff_X_pow_mul',progression,one_pow,coeff_X_pow]
+    by_cases yes : j∣n
+    · obtain ⟨k,rfl⟩ := yes
+      by_cases zero : k=0
+      · subst k;simp [jp.not_ge]
+      have kp : 0<k := by omega
+      have pos : j≤j*k := by simpa only [Nat.mul_one] using Nat.mul_le_mul_left j (show 1≤k by omega)
+      have sub : j*k-j=j*(k-1) := by rw [Nat.mul_sub,Nat.mul_one]
+      simp only [pos,if_true,sub,dvd_mul_right]
+      rw [Finset.sum_eq_single (k-1)]
+      · simp [show k-1+1=k by omega]
+      · intro z _ ne
+        have bad : j*(z+1)≠j*k := fun eq => ne (by have := Nat.eq_of_mul_eq_mul_left jp eq;omega)
+        simp [Ne.symm bad]
+      · intro miss
+        have positive : k≤j*k := by simpa only [Nat.one_mul] using Nat.mul_le_mul_right k (show 1≤j by omega)
+        exact False.elim (miss (Finset.mem_range.mpr (by omega)))
+    · have non (z : ℕ) : n≠j*(z+1) := fun eq => yes ⟨_,eq⟩
+      simp only [non,if_false,Finset.sum_const_zero]
+      split_ifs with cut divides
+      · exfalso
+        apply yes
+        have diff : j ∣ n-j := divides
+        simpa only [Nat.sub_add_cancel cut] using dvd_add diff (dvd_refl j)
+      all_goals rfl
+  rw [evaluate,mul_left_comm]
+  have geom : (1-x^j)*progression j 1=1 := by simpa using progression_identity jp (1 : ℤ)
+  rw [geom,mul_one]
+
+private theorem kernel_coeff (B n : ℕ) : coeff n (widthSeeds B)=
+    ∑ j ∈ Finset.range (B-1),
+      if 2*(j+1)+3*B≤n ∧ B∣n-(2*(j+1)+3*B) then (1:ℤ) else 0 := by
+  simp only [widthSeeds,Finset.sum_mul,map_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [←mul_assoc,←pow_add,coeff_X_pow_mul']
+  by_cases h : 2*(j+1)+3*B≤n
+  · simp [h,progression]
+  · simp [h]
+
+open Continuation Middle
+
+private noncomputable def atParameters (b s m extra : ℕ) : ℕ :=
+  let h := (m+1)*(b+s)+s
+  Nat.card (Completion b h (h+extra) (atIndex (directSum (head b s m) (Fin.revPerm : Equiv.Perm (Fin b)))))
+
+private theorem atParameters_one {b s m : ℕ} (bp : 0<b) (extra : ℕ) :
+    atParameters b s m extra=1 := by
+  have full := Nat.mul_le_mul_right (b+s) (show 1≤m+1 by omega)
+  rw [Nat.one_mul] at full
+  exact exactly_one_at_every_length _ _ bp (by omega) (rev_layer b) (seed_good bp) extra
+
+/-- Actual permutation-completion counts. The antidiagonal chooses the
+seed's deck size and the number of extra sites. Each allowed pair B,b
+has the unique block count fixed by its length. -/
+noncomputable def familySeries : PowerSeries ℤ := PowerSeries.mk fun N =>
+  ∑ z ∈ Finset.antidiagonal N, ∑ d ∈ Finset.range z.1,
+    let B := d+1
+    ∑ j ∈ Finset.range (B-1),
+      let b := j+1
+      let start := 2*b+3*B
+      if start≤z.1 ∧ B∣z.1-start then
+        (atParameters b (B-b) (1+(z.1-start)/B) z.2 : ℤ)
+      else 0
+
+private theorem family_product : familySeries=seedSeries*progression 1 1 := by
+  apply PowerSeries.ext
+  intro N
+  rw [familySeries,coeff_mk,coeff_mul]
+  apply Finset.sum_congr rfl
+  intro z _
+  simp only [progression,coeff_mk,one_dvd,if_true,one_pow,mul_one,seedSeries,assemble]
+  apply Finset.sum_congr rfl
+  intro d _
+  rw [kernel_coeff]
+  apply Finset.sum_congr rfl
+  intro j _
+  simp only [atParameters_one (Nat.succ_pos j),Nat.cast_one]
+
+/-- The last two terms in the manuscript's indecomposable series,
+with the factors 1−x and 1−x² cleared. -/
+theorem family_generating_function :
+    (1-x)*(1-x^2)*familySeries =
+      (1-x^2)*(multiples 1+multiples 2-lambert)+multiples 3+multiples 4 := by
+  rw [family_product,←seed_lambert_identity]
+  have geom : (1-x)*progression 1 1=1 := by simpa using progression_identity (d:=1) (by decide) (1 : ℤ)
+  calc
+    _ = ((1-x)*progression 1 1)*((1-x^2)*seedSeries) := by ring
+    _ = _ := by rw [geom,one_mul]
+
+end EqualBlocks
+
+#print axioms EqualBlocks.family_generating_function
+#print axioms EqualBlocks.multiples_rational
+namespace PartitionByMinimum
+open Middle Continuation LongHead
+variable {n : ℕ}
+
+/-- Restriction to an invariant interval, translated back to zero. -/
+private def slice (p : Equiv.Perm (Fin n)) (a l : ℕ) (cap : a+l≤n)
+    (invar : ∀ i : Fin n,(a≤(p i).val ∧ (p i).val<a+l) ↔ (a≤ i.val ∧ i.val<a+l)) :
+    Equiv.Perm (Fin l) where
+  toFun i :=
+    let j : Fin n := ⟨a+i.val,by have := i.isLt;omega⟩
+    ⟨(p j).val-a,by
+      have hit := (invar j).mpr ⟨by change a≤a+i.val;omega,by change a+i.val<a+l;have := i.isLt;omega⟩
+      omega⟩
+  invFun i :=
+    let j : Fin n := ⟨a+i.val,by have := i.isLt;omega⟩
+    ⟨(p.symm j).val-a,by
+      have cond := invar (p.symm j)
+      rw [p.apply_symm_apply] at cond
+      have hit := cond.mp ⟨by change a≤a+i.val;omega,by change a+i.val<a+l;have := i.isLt;omega⟩
+      omega⟩
+  left_inv i := by
+    let j : Fin n := ⟨a+i.val,by have := i.isLt;omega⟩
+    have left := ((invar j).mpr ⟨by change a≤a+i.val;omega,by change a+i.val<a+l;have := i.isLt;omega⟩).1
+    let k : Fin n := ⟨a+((p j).val-a),by have := (p j).isLt;omega⟩
+    have eq : k=p j := Fin.ext (by change a+((p j).val-a)=(p j).val;omega)
+    apply Fin.ext
+    change (p.symm k).val-a=i.val
+    rw [eq,p.symm_apply_apply]
+    change a+i.val-a=i.val
+    omega
+  right_inv i := by
+    let j : Fin n := ⟨a+i.val,by have := i.isLt;omega⟩
+    have cond := invar (p.symm j)
+    rw [p.apply_symm_apply] at cond
+    have left := (cond.mp ⟨by change a≤a+i.val;omega,by change a+i.val<a+l;have := i.isLt;omega⟩).1
+    let k : Fin n := ⟨a+((p.symm j).val-a),by have := (p.symm j).isLt;omega⟩
+    have eq : k=p.symm j := Fin.ext (by change a+((p.symm j).val-a)=(p.symm j).val;omega)
+    apply Fin.ext
+    change (p k).val-a=i.val
+    rw [eq,p.apply_symm_apply]
+    change a+i.val-a=i.val
+    omega
+
+private theorem slice_read (p : Equiv.Perm (Fin n)) (a l : ℕ) (cap : a+l≤n)
+    (invar : ∀ i : Fin n,(a≤(p i).val ∧ (p i).val<a+l) ↔ (a≤ i.val ∧ i.val<a+l))
+    (i : ℕ) (il : i<l) :
+    atIndex (slice p a l cap invar) i=atIndex p (a+i)-a := by
+  rw [atIndex,dif_pos il,atIndex,dif_pos (show a+i<n by omega)]
+  rfl
+
+/-- All marked long middles with their first minimum at index q. -/
+structure At (b q N : ℕ) where
+  u : ℕ
+  r : ℕ
+  g : Equiv.Perm (Fin u)
+  t : Equiv.Perm (Fin b)
+  length : u+r=N
+  small : r<b
+  inside : q<u
+  zero : atIndex g q=0
+  valid : Good (frame b (directSum g t))
+  eligible : Eligible t r
+
+/-- The visible first component and its next b terminal letters,
+together with an extension of exactly the original total size. -/
+structure Seeded (b q N : ℕ) where
+  alpha : Equiv.Perm (Fin (q+1))
+  sigma : Equiv.Perm (Fin b)
+  ends : alpha (Fin.last q)=0
+  body : Completion b (q+1) N (atIndex (directSum alpha sigma))
+
+private def forget (z : Seeded b q N) : At b q N := by
+  let e := z.body
+  have hu := e.contains
+  have eq := e.initial q (by omega)
+  rw [at_left _ _ (by omega),at_left _ _ (by omega)] at eq
+  have last := at_fin z.alpha (Fin.last q)
+  rw [z.ends] at last
+  exact ⟨e.u,e.r,e.g,e.t,e.len,e.marked,by omega,eq.trans last,e.valid,e.el⟩
+
+private def recover (bp : 0<b) (qb : b≤q) (z : At b q N) : Seeded b q N := by
+  let i : Fin z.u := ⟨q,z.inside⟩
+  let _ : NeZero z.u := ⟨by have := z.inside;omega⟩
+  have iz : z.g i=0 := Fin.ext ((at_fin z.g i).symm.trans z.zero)
+  have av := ((consecutive_ending_test z.g z.t).mp z.valid).1
+  have initial := minimum_is_cut av iz
+  have gc : CutAt z.g (q+1) := by
+    intro j
+    have eq := initial j
+    change (z.g j).val≤q ↔ j.val≤q at eq
+    omega
+  let p := directSum z.g z.t
+  have cap : q+1≤z.u := z.inside
+  have left : CutAt p (q+1) := sum_cut z.g z.t cap gc
+  have right := (shifted_cut_and_increasing z.g z.t bp (by omega) cap gc z.valid).1
+  let f := slice p 0 (q+1) (by omega) (fun j => by simpa using left j)
+  let t := slice p (q+1) b (by omega) (fun j => by
+    have a := left j
+    have d := right j
+    change (p j).val<q+1+b ↔ j.val<q+1+b at d
+    omega)
+  have fRead (j : ℕ) (lim : j<q+1) : atIndex f j=atIndex p j := by
+    simpa using slice_read p 0 (q+1) _ _ j lim
+  have tRead (j : ℕ) (lim : j<b) : atIndex t j=atIndex p (q+1+j)-(q+1) :=
+    slice_read p _ b _ _ j lim
+  have mins : f (Fin.last q)=0 := by
+    apply Fin.ext
+    exact (at_fin f (Fin.last q)).symm.trans ((fRead q (by omega)).trans
+      ((at_left z.g z.t z.inside).trans z.zero))
+  refine ⟨f,t,mins,⟨z.u,z.r,z.g,z.t,z.length,z.small,cap,z.valid,z.eligible,gc,?_⟩⟩
+  intro j lim
+  by_cases before : j<q+1
+  · rw [at_left _ _ before]
+    exact (fRead _ before).symm
+  · rw [at_right _ _ (by omega) lim,tRead _ (by omega),show q+1+(j-(q+1))=j by omega]
+    let x : Fin (z.u+b) := ⟨j,by omega⟩
+    have xx : atIndex p j=(p x).val := at_fin p x
+    have eq := left x
+    change (p x).val<q+1 ↔ j<q+1 at eq
+    change atIndex p j=q+1+(atIndex p j-(q+1))
+    omega
+
+private theorem seeded_ext {b q N : ℕ} (bound : b≤q+1) {x y : Seeded b q N}
+    (alpha : x.alpha=y.alpha) (sigma : x.sigma=y.sigma) : x=y := by
+  obtain ⟨a,t,_,c⟩ := x
+  obtain ⟨a',t',_,c'⟩ := y
+  change a=a' at alpha
+  change t=t' at sigma
+  subst a'
+  subst t'
+  have ce := (unique_completion bound).allEq c c'
+  subst c'
+  rfl
+
+private theorem forget_injective (bound : b≤q+1) : Function.Injective (@forget b q N) := by
+  intro x y eq
+  have same (j : ℕ) (lim : j<q+1+b) :
+      atIndex (directSum x.alpha x.sigma) j=atIndex (directSum y.alpha y.sigma) j :=
+    (x.body.initial j lim).symm.trans ((congrArg (fun z : At b q N => atIndex (directSum z.g z.t) j) eq).trans
+      (y.body.initial j lim))
+  apply seeded_ext bound
+  · ext i
+    have st := same i.val (by have := i.isLt;omega)
+    rw [at_left _ _ i.isLt,at_left _ _ i.isLt,at_fin,at_fin] at st
+    exact st
+  · ext i
+    have st := same (q+1+i.val) (by have := i.isLt;omega)
+    rw [at_right _ _ (by omega) (by have := i.isLt;omega),
+      at_right _ _ (by omega) (by have := i.isLt;omega),
+      show q+1+i.val-(q+1)=i.val by omega,at_fin,at_fin] at st
+    omega
+
+/-- Cutting at the first minimum and exposing b further letters is
+reversible when the minimum lies past the first b positions. -/
+theorem card_seeded (bp : 0<b) (qb : b≤q) (N : ℕ) : Nat.card (At b q N)=Nat.card (Seeded b q N) := by
+  apply Nat.card_congr
+  exact (Equiv.ofBijective forget ⟨forget_injective (by omega),fun z => ⟨recover bp qb z,by cases z;rfl⟩⟩).symm
+
+private noncomputable def combine (b s extra : ℕ) :
+    Seeded b (b+s) (b+(s+1)+extra) ≃ SimpleHead.Family b s extra ⊕ EqualBlocks.Family b (b+s) extra := by
+  classical
+  let right (x : Seeded b (b+s) (b+(s+1)+extra)) : Prop :=
+    ∃ i : Fin b,x.alpha (i.castAdd (s+1))=Fin.last (b+s)
+  let f (x : Seeded b (b+s) (b+(s+1)+extra)) :=
+    if hit : right x then Sum.inl (⟨x.alpha,x.sigma,x.ends,hit,x.body⟩ : SimpleHead.Family b s extra)
+    else Sum.inr (⟨x.alpha,x.sigma,x.ends,(by
+      intro i ib eq
+      apply hit
+      exact ⟨⟨i.val,ib⟩,eq⟩),x.body⟩ : EqualBlocks.Family b (b+s) extra)
+  let back (x : SimpleHead.Family b s extra ⊕ EqualBlocks.Family b (b+s) extra) :
+      Seeded b (b+s) (b+(s+1)+extra) :=
+    match x with
+    | .inl c => ⟨c.alpha,c.sigma,c.ends,c.body⟩
+    | .inr c => ⟨c.alpha,c.sigma,c.ends,c.body⟩
+  refine ⟨f,back,?_,?_⟩
+  · intro x
+    dsimp only [f]
+    split_ifs <;> rfl
+  · rintro (x|y)
+    · have ok : right (back (.inl x)) := x.early
+      simp only [f,dif_pos ok,back]
+    · have ng : ¬right (back (.inr y)) := fun ⟨i,eq⟩ => y.late _ i.isLt eq
+      simp only [f,dif_neg ng,back]
+
+private theorem finite_seeded (bound : b≤q+1) : Finite (Seeded b q N) := by
+  apply Finite.of_injective (fun x : Seeded b q N => (x.alpha,x.sigma))
+  intro x y eq
+  exact seeded_ext bound (congrArg Prod.fst eq) (congrArg Prod.snd eq)
+
+/-- Both kinds of longer head counted together on the original marked
+permutations, for every size of the first component and its continuation. -/
+theorem longer_count {b : ℕ} (bp : 0<b) (s extra : ℕ) :
+    Nat.card (At b (b+s) (b+(s+1)+extra))=2^(b-1)+(EqualBlocks.widths b (b+(s+1))).card := by
+  let e := combine b s extra
+  let _ := finite_seeded (N:=b+(s+1)+extra) (show b≤b+s+1 by omega)
+  let _ : Finite (SimpleHead.Family b s extra ⊕ EqualBlocks.Family b (b+s) extra) :=
+    Finite.of_equiv _ e
+  let _ : Finite (SimpleHead.Family b s extra) := Finite.of_injective Sum.inl
+    (Sum.inl_injective (β:=EqualBlocks.Family b (b+s) extra))
+  let _ : Finite (EqualBlocks.Family b (b+s) extra) := Finite.of_injective Sum.inr
+    (Sum.inr_injective (α:=SimpleHead.Family b s extra))
+  rw [card_seeded bp (by omega),Nat.card_congr e,Nat.card_sum,
+    SimpleHead.family_count bp,EqualBlocks.divisor_count bp (by omega)]
+  simp [Nat.add_assoc]
+
+end PartitionByMinimum
+#print axioms PartitionByMinimum.card_seeded
+#print axioms PartitionByMinimum.longer_count
+
+namespace AllFamilies
+open Middle PartitionByMinimum
+
+structure Marked (b N : ℕ) where
+  r : ℕ
+  u : ℕ
+  g : Equiv.Perm (Fin u)
+  t : Equiv.Perm (Fin b)
+  bound : r<b
+  total : u+r=N
+  good : Good (frame b (directSum g t))
+  eligible : Eligible t r
+
+private def indices (b N : ℕ) := {r : Fin b // r.val≤N}
+private def shortTags (b N : ℕ) := {r : indices b N // N-r.val.val<b}
+private def periodicTags (b N : ℕ) := {r : indices b N // b≤N-r.val.val}
+private def longTags (b N : ℕ) := {q : Fin N // b≤q.val}
+
+private def shortPackages (b N : ℕ) := Σ r : shortTags b N,
+  CountedOrders (show N-r.val.val.val≤b from r.property.le) r.val.val.val
+private def periodicPackages (b N : ℕ) := Σ r : periodicTags b N,
+  Periodic.MarkedPairs b (N-r.val.val.val) r.val.val.val
+private def longPackages (b N : ℕ) := Σ q : longTags b N, At b q.val.val N
+
+private theorem depCongr {α : Sort u} {β : α → Sort v} (f : (x : α) → β x)
+    {x y : α} (h : x=y) : HEq (f x) (f y) := by cases h;rfl
+
+private theorem zero_unique {u : ℕ} (g : Equiv.Perm (Fin u)) {i j : ℕ} (ib : i<u) (jb : j<u)
+    (fv : Continuation.atIndex g i=0) (sv : Continuation.atIndex g j=0) : i=j := by
+  let v : Fin u := ⟨i,ib⟩
+  let w : Fin u := ⟨j,jb⟩
+  exact congrArg Fin.val (g.injective (Fin.ext ((Continuation.at_fin g v).symm.trans
+    (fv.trans (sv.symm.trans (Continuation.at_fin g w))))))
+
+private theorem early_iff {b u : ℕ} (bu : b≤u) (g : Equiv.Perm (Fin u)) (t : Equiv.Perm (Fin b)) :
+    Periodic.EarlyMinimum g t ↔ ∃ i : Fin b,Continuation.atIndex g i.val=0 := by
+  apply exists_congr
+  intro i
+  have eq := Middle.inLeft g t (Middle.start u i) (show i.val<u by have := i.isLt;omega)
+  have read := Continuation.at_fin g (⟨i.val,by have := i.isLt;omega⟩ : Fin u)
+  change (directSum g t (Middle.start u i)).val=0 ↔ Continuation.atIndex g i.val=0
+  rw [eq,read]
+  rfl
+
+private noncomputable def fromShort {b N : ℕ} (p : shortPackages b N) : Marked b N := by
+  classical
+  let r := p.1.val.val.val
+  let u := N-r
+  have small : u<b := p.1.property
+  have rb : r<b := p.1.val.val.isLt
+  have rn : r≤N := p.1.val.property
+  let t := p.2.val
+  have exist := (short_order_exactly_once small.le t).mpr p.2.property.1
+  exact ⟨r,u,exist.exists.choose,t,rb,by dsimp [u];omega,exist.exists.choose_spec,p.2.property.2⟩
+
+private def fromPeriodic {b N : ℕ} (p : periodicPackages b N) : Marked b N :=
+  ⟨_,_,p.2.val.1,p.2.val.2,p.1.val.val.isLt,Nat.sub_add_cancel p.1.val.property,p.2.property.1,p.2.property.2.2⟩
+
+private def fromLong {b N : ℕ} (p : longPackages b N) : Marked b N :=
+  ⟨p.2.r,p.2.u,p.2.g,p.2.t,p.2.small,p.2.length,p.2.valid,p.2.eligible⟩
+
+private theorem short_subtype_ext {b N : ℕ} {p q : shortPackages b N}
+    (tag : p.1.val.val.val=q.1.val.val.val) (tail : p.2.val=q.2.val) : p=q := by
+  obtain ⟨r,x⟩ := p
+  obtain ⟨s,y⟩ := q
+  have equal : r=s := Subtype.ext (Subtype.ext (Fin.ext tag))
+  subst s
+  have eq : x=y := Subtype.ext tail
+  subst y
+  rfl
+
+private theorem fromShort_injective {b N : ℕ} : Function.Injective (@fromShort b N) := by
+  intro p q eq
+  exact short_subtype_ext (congrArg Marked.r eq) (congrArg Marked.t eq)
+
+private theorem fromPeriodic_injective {b N : ℕ} : Function.Injective (@fromPeriodic b N) := by
+  rintro ⟨r,x⟩ ⟨s,y⟩ eq
+  have equal : r=s := Subtype.ext (Subtype.ext (Fin.ext (congrArg Marked.r eq)))
+  subst s
+  have he : HEq x.val.1 y.val.1 := depCongr Marked.g eq
+  have ti : x.val.2=y.val.2 := congrArg Marked.t eq
+  have same : x=y := Subtype.ext (Prod.ext (eq_of_heq he) ti)
+  subst y
+  rfl
+
+private theorem fromLong_injective {b N : ℕ} : Function.Injective (@fromLong b N) := by
+  rintro ⟨q,⟨u,r,g,t,_,_,inside,zero,_,_⟩⟩ ⟨v,⟨u',r',g',t',_,_,inside',zero',_,_⟩⟩ eq
+  obtain rfl : u=u' := congrArg Marked.u eq
+  obtain rfl : r=r' := congrArg Marked.r eq
+  obtain rfl : g=g' := eq_of_heq (depCongr Marked.g eq)
+  obtain rfl : t=t' := congrArg Marked.t eq
+  obtain rfl : q=v := Subtype.ext (Fin.ext (zero_unique g inside inside' zero zero'))
+  rfl
+
+private def early (m : Marked b N) : Prop := ∃ i : Fin b,Continuation.atIndex m.g i.val=0
+
+private theorem periodic_early (p : periodicPackages b N) : early (fromPeriodic p) :=
+  (early_iff p.1.property _ _).mp p.2.property.2.1
+
+private theorem long_not_early (p : longPackages b N) : ¬early (fromLong p) := by
+  rintro ⟨i,zero⟩
+  have bq := p.1.property
+  have qi := p.2.inside
+  have ib := i.isLt
+  have same := zero_unique p.2.g (show i.val<p.2.u by omega) qi zero p.2.zero
+  omega
+
+private theorem short_ne_periodic (x : shortPackages b N) (y : periodicPackages b N) :
+    fromShort x≠fromPeriodic y := by
+  intro eq
+  have lt : (fromShort x).u<b := x.1.property
+  have ge : b≤(fromPeriodic y).u := y.1.property
+  rw [eq] at lt
+  omega
+
+private theorem short_ne_long (x : shortPackages b N) (y : longPackages b N) :
+    fromShort x≠fromLong y := by
+  intro eq
+  have lt : (fromShort x).u<b := x.1.property
+  have ge : b≤(fromLong y).u := le_trans y.1.property y.2.inside.le
+  rw [eq] at lt
+  omega
+
+private theorem periodic_ne_long (x : periodicPackages b N) (y : longPackages b N) :
+    fromPeriodic x≠fromLong y := fun eq => long_not_early y (eq ▸ periodic_early x)
+
+private noncomputable def unpack (b N : ℕ) :
+    shortPackages b N ⊕ periodicPackages b N ⊕ longPackages b N → Marked b N :=
+  Sum.elim fromShort (Sum.elim fromPeriodic fromLong)
+
+private theorem unpack_injective (b N : ℕ) : Function.Injective (unpack b N) := by
+  rintro (x|x|x) (y|y|y) eq
+  · exact congrArg Sum.inl (fromShort_injective eq)
+  · exact False.elim (short_ne_periodic x y eq)
+  · exact False.elim (short_ne_long x y eq)
+  · exact False.elim (short_ne_periodic y x eq.symm)
+  · exact congrArg Sum.inr (congrArg Sum.inl (fromPeriodic_injective eq))
+  · exact False.elim (periodic_ne_long x y eq)
+  · exact False.elim (short_ne_long y x eq.symm)
+  · exact False.elim (periodic_ne_long y x eq.symm)
+  · exact congrArg Sum.inr (congrArg Sum.inr (fromLong_injective eq))
+
+private theorem unpack_surjective {b : ℕ} (bp : 0<b) (N : ℕ) : Function.Surjective (unpack b N) := by
+  classical
+  rintro ⟨r,u,g,t,rb,len,good,eligible⟩
+  have size : u=N-r := by omega
+  subst u
+  have rn : r≤N := by omega
+  let tag : indices b N := ⟨⟨r,rb⟩,rn⟩
+  by_cases short : N-r<b
+  · let i : shortTags b N := ⟨tag,short⟩
+    have order := ((short_middle_classification _ _ short.le).mp good).1
+    let p : shortPackages b N := ⟨i,⟨t,order,eligible⟩⟩
+    refine ⟨.inl p,?_⟩
+    have uniq := ((short_order_exactly_once short.le t).mpr order)
+    let found := (fromShort p).g
+    have feq : found=g := uniq.unique (fromShort p).good good
+    change Marked.mk r (N-r) found t _ _ _ _=_
+    subst g
+    rfl
+  · have bu : b≤N-r := by omega
+    by_cases hit : Periodic.EarlyMinimum g t
+    · let i : periodicTags b N := ⟨tag,bu⟩
+      exact ⟨.inr (.inl ⟨i,⟨⟨g,t⟩,good,hit,eligible⟩⟩),rfl⟩
+    · let z := g.symm (⟨0,by omega⟩ : Fin (N-r))
+      have zero : Continuation.atIndex g z.val=0 :=
+        (Continuation.at_fin g z).trans (congrArg Fin.val (g.apply_symm_apply _))
+      have bq : b≤z.val := by
+        by_contra! small
+        exact hit ((early_iff bu g t).mpr ⟨⟨z.val,small⟩,zero⟩)
+      have zi := z.isLt
+      let token : longTags b N := ⟨⟨z.val,by omega⟩,bq⟩
+      exact ⟨.inr (.inr ⟨token,⟨N-r,r,g,t,len,rb,zi,zero,good,eligible⟩⟩),rfl⟩
+
+private noncomputable instance (b N : ℕ) : Fintype (shortTags b N) := by
+  classical
+  unfold shortTags indices
+  infer_instance
+private noncomputable instance (b N : ℕ) : Fintype (periodicTags b N) := by
+  classical
+  unfold periodicTags indices
+  infer_instance
+private noncomputable instance (b N : ℕ) : Fintype (longTags b N) := by
+  classical
+  unfold longTags
+  infer_instance
+
+private theorem finite_at (bp : 0<b) (qb : b≤q) (N : ℕ) : Finite (At b q N) := by
+  let _ := PartitionByMinimum.finite_seeded (N:=N) (show b≤q+1 by omega)
+  apply Finite.of_surjective (@PartitionByMinimum.forget b q N)
+  exact fun z => ⟨PartitionByMinimum.recover bp qb z,by cases z;rfl⟩
+
+private theorem long_value (bp : 0<b) (q : longTags b N) :
+    Nat.card (At b q.val.val N)=2^(b-1)+(EqualBlocks.widths b (q.val.val+1)).card := by
+  let Q := q.val.val
+  have bq : b≤Q := q.property
+  have qn : Q<N := q.val.isLt
+  have h := PartitionByMinimum.longer_count bp (Q-b) (N-(Q+1))
+  rw [show b+(Q-b)=Q by omega,show b+(Q-b+1)=Q+1 by omega,
+    show Q+1+(N-(Q+1))=N by omega] at h
+  exact h
+
+/-- The manuscript's complete inner coefficient: the two short
+pattern tests, the periodic block count, and the two longer-head counts.
+Here N is the middle length plus the number of extra marked letters. -/
+noncomputable def coefficient (b N : ℕ) : ℕ :=
+  (∑ r : shortTags b N,Nat.card (CountedOrders r.property.le r.val.val.val))+
+   (∑ r : periodicTags b N,2^(b-r.val.val.val-1))+
+   ∑ q : longTags b N,(2^(b-1)+(EqualBlocks.widths b (q.val.val+1)).card)
+
+theorem coefficient_correct {b : ℕ} (bp : 0<b) (N : ℕ) : Nat.card (Marked b N)=coefficient b N := by
+  classical
+  let _ (r : shortTags b N) : Finite (CountedOrders r.property.le r.val.val.val) := by
+    unfold CountedOrders;infer_instance
+  let _ (r : periodicTags b N) : Finite (Periodic.MarkedPairs b (N-r.val.val.val) r.val.val.val) := by
+    unfold Periodic.MarkedPairs;infer_instance
+  let _ (q : longTags b N) : Finite (At b q.val.val N) := finite_at bp q.property N
+  let _ : Finite (shortPackages b N) := by unfold shortPackages;infer_instance
+  let _ : Finite (periodicPackages b N) := by unfold periodicPackages;infer_instance
+  let _ : Finite (longPackages b N) := by unfold longPackages;infer_instance
+  let e := (Equiv.ofBijective (unpack b N) ⟨unpack_injective _ _,unpack_surjective bp N⟩).symm
+  have per : (∑ r : periodicTags b N,Nat.card (Periodic.MarkedPairs b (N-r.val.val.val) r.val.val.val))=
+      ∑ r : periodicTags b N,2^(b-r.val.val.val-1) := by
+    apply Finset.sum_congr rfl
+    intro r _
+    exact Periodic.contribution r.val.val.isLt r.property
+  have long : (∑ q : longTags b N,Nat.card (At b q.val.val N))=
+      ∑ q : longTags b N,(2^(b-1)+(EqualBlocks.widths b (q.val.val+1)).card) := by
+    apply Finset.sum_congr rfl
+    intro q _
+    exact long_value bp q
+  rw [Nat.card_congr e,Nat.card_sum,Nat.card_sum,shortPackages,periodicPackages,longPackages,
+    Nat.card_sigma,Nat.card_sigma,Nat.card_sigma,coefficient,per,long,add_assoc]
+
+private def halfIndices (n : ℕ) := {b : Fin (n+1) // 0<b.val ∧ 3*b.val<n+1}
+private noncomputable instance (n : ℕ) : Fintype (halfIndices n) := by
+  classical
+  unfold halfIndices
+  infer_instance
+
+private def headsEquiv (n : ℕ) : (Σ b : halfIndices n,Marked b.val.val (n+1-3*b.val.val)) ≃ LongCode n where
+  toFun p := by
+    let b := p.1.val.val
+    have pos : 0<b := p.1.property.1
+    have enough : 3*b<n+1 := p.1.property.2
+    have sizes : p.2.u+p.2.r=n+1-3*b := p.2.total
+    have cond := (consecutive_ending_test p.2.g p.2.t).mp p.2.good
+    exact ⟨b,p.2.u,p.2.r,p.2.g,p.2.t,pos,p.2.bound,by omega,by omega,
+      cond.1,cond.2.1,cond.2.2,p.2.eligible⟩
+  invFun p := by
+    have total := p.size_eq
+    have after := p.pastBoundary
+    let b : halfIndices n := ⟨⟨p.b,by omega⟩,p.b_pos,by change 3*p.b<n+1;omega⟩
+    refine ⟨b,⟨p.r,p.u,p.g,p.t,p.r_short,?_,?_,p.eligible⟩⟩
+    · change p.u+p.r=n+1-3*p.b
+      omega
+    · exact (consecutive_ending_test p.g p.t).mpr ⟨p.firstAvoid,p.terminalAvoid,p.highAvoid⟩
+  left_inv := by rintro ⟨⟨⟨b,bn⟩,bp,bs⟩,⟨r,u,g,t,rb,size,ok,el⟩⟩;rfl
+  right_inv := by intro p;cases p;rfl
+
+noncomputable def headCount (n : ℕ) : ℕ :=
+  2^((n+1)/3)+∑ b : halfIndices n,coefficient b.val.val (n+1-3*b.val.val)
+
+/-- Complete all-size coefficient formula for the indecomposable actual
+permutations. Only the short-middle term still ranges over permutations;
+it tests the two subwords of the one smaller terminal permutation. -/
+theorem head_count (n : ℕ) : Nat.card (HeadDeck n)=headCount n := by
+  classical
+  let _ : Finite (LongCode n) := Finite.of_injective LongCode.realize (LongCode.realize_injective n)
+  let _ : Finite (Σ b : halfIndices n,Marked b.val.val (n+1-3*b.val.val)) := Finite.of_equiv _ (headsEquiv n).symm
+  let _ (b : halfIndices n) : Finite (Marked b.val.val (n+1-3*b.val.val)) :=
+    Finite.of_injective (fun z : Marked b.val.val (n+1-3*b.val.val) =>
+      (⟨b,z⟩ : Σ i : halfIndices n,Marked i.val.val (n+1-3*i.val.val)))
+      (fun _ _ eq => eq_of_heq (depCongr Sigma.snd eq))
+  rw [exact_decomposition,Nat.card_congr (headsEquiv n).symm,Nat.card_sigma,headCount]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro b _
+  exact coefficient_correct b.property.1 _
+
+/-- The coefficient formula for every nonempty deck size, including
+all layered tails. It counts permutations of Fin (n+1) with classical
+312 avoidance in the permutation and 132 avoidance in its square. -/
+theorem unrestricted_count (n : ℕ) : Nat.card (GoodDeck (n+1))=
+    ∑ j : Fin (n+1),headCount j.val*(if n=j.val then 1 else 2^(n-j.val-1)) := by
+  rw [unrestricted_from_heads]
+  simp only [head_count]
+
+end AllFamilies
+#print axioms AllFamilies.coefficient_correct
+#print axioms AllFamilies.unrestricted_count
+
 end SquareAvoids132
