@@ -1,5 +1,5 @@
 name = "attainable_derangement_limits"
-version = "1.0.0"
+version = "1.1.0"
 defaultTargets = ["VatterRange"]
 
 [[require]]
@@ -9,4 +9,4 @@ rev = "v4.33.1"
 
 [[lean_lib]]
 name = "VatterRange"
-roots = ["RationalDerangements", "RealWeight", "PositiveRenewal", "PermutationDiagram", "TwoChainBound", "ForkAntichain", "SelectablePatterns", "Audit"]
+roots = ["RationalDerangements","RealWeight","PositiveRenewal","PermutationDiagram","TwoChainBound","ForkAntichain","SelectablePatterns","BoundedBlocks","BlockWeights","SkewBlocks","Reservoir","BlockCritical","RootChoice","SkewLayers","SkewLimit","CriticalSupply","AttainableRange","Audit"]

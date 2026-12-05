@@ -1,11 +1,12 @@
 import Mathlib
 
-/-! # The individual stretched-exponential rate for permutations avoiding 12–34
+/-! # Individual-coefficient asymptotics for permutations avoiding 12–34
 
-Hrishikesh Huilgolkar. `SeparatedRises.Asymptotic.stretched_limit` gives the
-logarithmic equivalent at every length. `SeparatedRises.Taylor.scaled_actual`
-identifies the shorter logarithmic recurrence with the actual counts.
-These results formalize the stretched-exponential base in Conjecture 14.
+Hrishikesh Huilgolkar. `SeparatedRises.Asymptotic.bevan_cheon_kitaev_conjecture_14`
+gives the full multiplicative equivalent for the factorial-normalized counts,
+including the polynomial factor and the constant. The proof uses the exact
+generating function, a uniform complex singular estimate and a Gaussian limit
+for its coefficient integral.
 -/
 
 /-! # The generating function for permutations avoiding 12–34
@@ -2692,11 +2693,13 @@ theorem cumulative_lower {c : ℝ} (hc : c<3*saddleConstant) :
 end SeparatedRises.Asymptotic
 end
 
-/-! # The individual stretched-exponential rate at every length
+/-! # Individual-coefficient asymptotics for permutations avoiding 12–34
 
-Hrishikesh Huilgolkar. The positive lower bound for all coefficients of
-the logarithmic derivative transfers cumulative estimates to each integer
-coefficient of the actual permutation series.
+Hrishikesh Huilgolkar. `SeparatedRises.Asymptotic.bevan_cheon_kitaev_conjecture_14`
+gives the full multiplicative equivalent for the factorial-normalized counts,
+including the polynomial factor and the constant. The proof uses the exact
+generating function, a uniform complex singular estimate and a Gaussian limit
+for its coefficient integral.
 -/
 
 noncomputable section
@@ -2793,5 +2796,1314 @@ theorem stretched_base :
 #print axioms smoothing
 #print axioms stretched_limit
 #print axioms stretched_base
+end SeparatedRises.Asymptotic
+end
+
+/-! # Circle integrals for the actual permutation coefficients
+
+Hrishikesh Huilgolkar. The positive real series bounds the radius of the
+complex series. Cauchy's coefficient formula then extracts the normalized
+permutation counts at every radius below one.
+-/
+
+noncomputable section
+namespace SeparatedRises.Asymptotic
+
+open Complex Set
+open SeparatedRises.Analytic
+open scoped ENNReal NNReal
+
+def complexSeries : FormalMultilinearSeries ℂ ℂ ℂ :=
+  FormalMultilinearSeries.ofScalars ℂ (fun n => (weight n : ℂ))
+
+def complexGenerating : ℂ → ℂ := complexSeries.sum
+
+private lemma radius_bound {r : ℝ≥0} (hr : r < 1) :
+    (r : ℝ≥0∞) ≤ complexSeries.radius := by
+  have hz : radius * (r : ℝ) < radius := by
+    simpa using mul_lt_mul_of_pos_left (show (r : ℝ) < 1 by exact_mod_cast hr) Rpos
+  have hseries := Exact.hasSum_actual (mul_nonneg Rpos.le r.coe_nonneg) hz
+  apply complexSeries.le_radius_of_summable
+  apply hseries.summable.congr
+  intro n
+  change (radius * (r : ℝ))^n * probability n = _
+  simp only [complexSeries, FormalMultilinearSeries.ofScalars_norm, norm_real,
+    Real.norm_eq_abs, abs_of_pos (wtpos n)]
+  unfold weight
+  rw [mul_pow]
+  ring
+
+theorem complexSeries_radius : (1 : ℝ≥0∞) ≤ complexSeries.radius := by
+  refine le_of_forall_lt_imp_le_of_dense ?_
+  intro r hr
+  lift r to ℝ≥0 using hr.ne_top
+  exact radius_bound (by exact_mod_cast hr)
+
+theorem complex_expansion : HasFPowerSeriesOnBall complexGenerating complexSeries 0 1 := by
+  have h : (0 : ℝ≥0∞) < complexSeries.radius := zero_lt_one.trans_le complexSeries_radius
+  exact (complexSeries.hasFPowerSeriesOnBall h).mono (by norm_num) complexSeries_radius
+
+theorem complex_value {x : ℝ} (hx : 0 ≤ x) (h : x < 1) :
+    complexGenerating x = (generating (radius * x) : ℂ) := by
+  have hsum : HasSum (fun n : ℕ => (radius * x)^n * probability n)
+      (generating (radius * x)) := by
+    have hR : radius * x < radius := by simpa using mul_lt_mul_of_pos_left h Rpos
+    rw [generating_eq (mul_nonneg Rpos.le hx) hR]
+    exact Exact.hasSum_actual (mul_nonneg Rpos.le hx) hR
+  have hc := Complex.hasSum_ofReal.mpr hsum
+  change FormalMultilinearSeries.ofScalarsSum (fun n => (weight n : ℂ)) (x : ℂ) = _
+  rw [FormalMultilinearSeries.ofScalars_sum_eq]
+  refine (HasSum.congr_fun hc (fun n => ?_)).tsum_eq
+  dsimp [weight]
+  push_cast
+  ring
+
+/-- Cauchy's formula for the rescaled factorial-normalized permutation counts. -/
+theorem weight_circle {r : ℝ≥0} (hr : 0 < r) (hr1 : r < 1) (n : ℕ) :
+    (weight n : ℂ) = (2 * Real.pi * I : ℂ)⁻¹ *
+      ∮ z in C(0, r), z⁻¹ ^ n * z⁻¹ * complexGenerating z := by
+  have hsubset : Metric.closedBall (0 : ℂ) (r : ℝ) ⊆ Metric.eball (0 : ℂ) 1 := by
+    intro z hz
+    rw [mem_eball_zero_iff, ← ENNReal.coe_one, enorm_lt_coe]
+    exact_mod_cast (show ‖z‖₊ < 1 by
+      exact lt_of_le_of_lt (by exact_mod_cast mem_closedBall_zero_iff.mp hz) hr1)
+  have hC := (complex_expansion.analyticOnNhd.differentiableOn.mono hsubset).hasFPowerSeriesOnBall hr
+  have he := complex_expansion.hasFPowerSeriesAt.eq_formalMultilinearSeries hC.hasFPowerSeriesAt
+  have hc := congrArg (fun p : FormalMultilinearSeries ℂ ℂ ℂ => p.coeff n) he
+  rw [complexSeries, FormalMultilinearSeries.coeff_ofScalars] at hc
+  change (weight n : ℂ) = cauchyPowerSeries complexGenerating 0 r n (fun _ => 1) at hc
+  rw [cauchyPowerSeries_apply] at hc
+  simpa only [sub_zero, one_div, smul_eq_mul, mul_assoc] using hc
+
+/-- The angular coefficient formula, centered at the positive real axis. -/
+theorem weight_angular {r : ℝ≥0} (hr : 0 < r) (hr1 : r < 1) (n : ℕ) :
+    (r : ℂ)^n * (weight n : ℂ) = (2 * Real.pi : ℂ)⁻¹ *
+      ∫ θ in -Real.pi..Real.pi,
+        Complex.exp (-(n : ℂ) * (θ * I)) * complexGenerating (circleMap 0 r θ) := by
+  let f (θ : ℝ) := Complex.exp (-(n : ℂ) * (θ * I)) * complexGenerating (circleMap 0 r θ)
+  have interval_eq : (∫ θ in (0 : ℝ)..2 * Real.pi, f θ) = ∫ θ in -Real.pi..Real.pi, f θ := by
+    have per : Function.Periodic f (2 * Real.pi) := by
+      intro θ
+      unfold f
+      rw [periodic_circleMap 0 r θ]
+      push_cast
+      rw [show -(n : ℂ) * ((θ + 2 * ↑Real.pi) * I) = -(n : ℂ) * (θ * I) +
+        -((n : ℂ) * (2 * ↑Real.pi * I)) by ring,
+        Complex.exp_add, Complex.exp_neg, Complex.exp_nat_mul_two_pi_mul_I, inv_one, mul_one]
+    simpa only [zero_add, show -Real.pi + 2 * Real.pi = Real.pi by ring] using
+      per.intervalIntegral_add_eq 0 (-Real.pi)
+  have rn : (r : ℂ) ≠ 0 := by exact_mod_cast (ne_of_gt hr)
+  have eq (θ : ℝ) : deriv (circleMap 0 r) θ *
+        ((circleMap 0 r θ)⁻¹ ^ n * (circleMap 0 r θ)⁻¹ * complexGenerating (circleMap 0 r θ)) =
+        (I * ((r : ℂ)^n)⁻¹) * f θ := by
+    rw [deriv_circleMap]
+    have nz : circleMap 0 r θ ≠ 0 := by rw [circleMap_zero]; exact mul_ne_zero rn (Complex.exp_ne_zero _)
+    calc
+      _ = I * ((circleMap 0 r θ)⁻¹ ^ n) * complexGenerating (circleMap 0 r θ) := by field_simp
+      _ = _ := by
+        dsimp only [f]
+        rw [circleMap_zero, mul_inv, mul_pow, ← inv_pow, ← Complex.exp_neg, ← Complex.exp_nat_mul]
+        ring_nf
+  change (r : ℂ)^n * (weight n : ℂ) = (2 * Real.pi : ℂ)⁻¹ * ∫ θ in -Real.pi..Real.pi, f θ
+  rw [weight_circle hr hr1 n, circleIntegral]
+  simp_rw [smul_eq_mul, eq, intervalIntegral.integral_const_mul, interval_eq]
+  field_simp [Real.pi_ne_zero, I_ne_zero]
+
+#print axioms weight_angular
+
+#print axioms complex_expansion
+#print axioms complex_value
+#print axioms weight_circle
+
+end SeparatedRises.Asymptotic
+end
+
+/-! # The complex closed form inside the unit disk
+
+Hrishikesh Huilgolkar. A single choice of square root and arctangent
+agrees with the actual permutation series throughout the unit disk.
+-/
+
+noncomputable section
+namespace SeparatedRises.Asymptotic
+
+open Complex Filter Set
+open SeparatedRises.Analytic
+open scoped Topology ENNReal
+
+def distanceToPole (w : ℂ) : ℂ := radius * (1 - w)
+
+def complexPole (w : ℂ) : ℂ := (Complex.exp (distanceToPole w) - 1) ^ (2⁻¹ : ℂ)
+
+def complexLogarithm (w : ℂ) : ℂ :=
+  (radius : ℂ) * w / 2 + (Real.pi - 3 * Complex.arctan (complexPole w)) / complexPole w
+
+private lemma exp_sub_mem_slit {z : ℂ} (hre : 0 < z.re) (him : |z.im| < Real.pi) :
+    Complex.exp z - 1 ∈ Complex.slitPlane := by
+  rw [mem_slitPlane_iff]
+  by_cases h : z.im = 0
+  · left
+    simp [exp_re, h, Real.one_lt_exp_iff.mpr hre]
+  · right
+    have hs : Real.sin z.im ≠ 0 := by
+      rcases lt_or_gt_of_ne h with hh | hh
+      · exact (Real.sin_neg_of_neg_of_neg_pi_lt hh (abs_lt.mp him).1).ne
+      · exact (Real.sin_pos_of_pos_of_lt_pi hh (abs_lt.mp him).2).ne'
+    simpa [exp_im] using mul_ne_zero (Real.exp_ne_zero z.re) hs
+
+private lemma complexPole_slit {w : ℂ} (h₁ : w.re < 1) (h₂ : |(distanceToPole w).im| < Real.pi) :
+    Complex.exp (distanceToPole w) - 1 ∈ slitPlane :=
+  exp_sub_mem_slit (by simpa [distanceToPole] using mul_pos Rpos (sub_pos.mpr h₁)) h₂
+
+private lemma pow_half_re_pos {z : ℂ} (hz : z ∈ slitPlane) : 0 < (z ^ (2⁻¹ : ℂ)).re := by
+  rw [Complex.cpow_inv_two_re, Real.sqrt_pos, div_pos_iff_of_pos_right (by norm_num : 0 < (2 : ℝ))]
+  have h := Complex.abs_re_le_norm z
+  rcases Complex.mem_slitPlane_iff.mp hz with hr | hi
+  · linarith [norm_nonneg z]
+  · have hh := Complex.sq_norm_sub_sq_re z
+    by_contra! bad
+    have he : ‖z‖ = -z.re := by linarith [(abs_le.mp h).1]
+    rw [he] at hh
+    nlinarith [sq_pos_of_ne_zero hi]
+
+private lemma arctan_analytic {z : ℂ} (hz : 0 < z.re) : AnalyticAt ℂ Complex.arctan z := by
+  have den : 1 - z * I ≠ 0 := by
+    intro h
+    have hh := congrArg im h
+    simpa using (show z.re ≠ 0 from hz.ne') (by simpa using hh)
+  have slit : (1 + z * I) / (1 - z * I) ∈ slitPlane := by
+    apply mem_slitPlane_iff.mpr; right
+    have hpos : 0 < (((1 + z * I) / (1 - z * I)).im) := by
+      rw [Complex.div_im, ← sub_div]
+      apply div_pos _ (Complex.normSq_pos.mpr den)
+      simp only [add_re, add_im, sub_re, sub_im, one_re, one_im, mul_re, mul_im, I_re, I_im,
+        mul_zero, mul_one, zero_sub, zero_add, add_zero]
+      nlinarith
+    exact hpos.ne'
+  unfold Complex.arctan
+  exact analyticAt_const.mul (((analyticAt_const.add (analyticAt_id.mul analyticAt_const)).div
+    (analyticAt_const.sub (analyticAt_id.mul analyticAt_const)) den).clog slit)
+
+theorem closed_form_analytic {w : ℂ} (h₁ : w.re < 1) (h₂ : |(distanceToPole w).im| < Real.pi) :
+    AnalyticAt ℂ complexLogarithm w := by
+  have slit := complexPole_slit h₁ h₂
+  have pole : AnalyticAt ℂ complexPole w := by
+    unfold complexPole
+    exact ((((analyticAt_const.mul (analyticAt_const.sub analyticAt_id)).cexp).sub
+      analyticAt_const).cpow analyticAt_const slit)
+  have hpos : 0 < (complexPole w).re := pow_half_re_pos slit
+  have hn : complexPole w ≠ 0 := by
+    intro h; rw [h, zero_re] at hpos; exact (lt_irrefl _ hpos)
+  unfold complexLogarithm
+  exact ((analyticAt_const.mul analyticAt_id).div analyticAt_const (by norm_num)).add
+    ((analyticAt_const.sub (analyticAt_const.mul ((arctan_analytic hpos).comp pole))).div pole hn)
+
+private lemma radius_twice : radius = 2 * Real.log 2 := by
+  rw [radius, show (4 : ℝ) = 2 * 2 by norm_num, Real.log_mul (by norm_num) (by norm_num)]
+  ring
+
+private lemma real_agreement {t : ℝ} (ht : 1 / 2 < t) (ht' : t < 1) :
+    complexGenerating t = Complex.exp (complexLogarithm t) := by
+  let z := radius * t
+  have zp : 0 ≤ z := mul_nonneg Rpos.le (by linarith)
+  have hz : z < radius := by dsimp [z]; simpa using mul_lt_mul_of_pos_left ht' Rpos
+  let u := poleParameter z
+  have harg : 0 < Real.exp (radius - z) - 1 := sub_pos.mpr (Real.one_lt_exp_iff.mpr (sub_pos.mpr hz))
+  have hup : 0 < u := Real.sqrt_pos.mpr harg
+  have hul : u < 1 := by
+    have htwo : radius - z < Real.log 2 := by
+      have hh := mul_lt_mul_of_pos_left ht Rpos
+      dsimp [z]; rw [radius_twice] at hh ⊢; linarith
+    have h := Real.exp_lt_exp.mpr htwo
+    rw [Real.exp_log (by norm_num)] at h
+    dsimp [u, poleParameter]
+    exact (Real.sqrt_lt harg.le (by norm_num : (0 : ℝ) ≤ 1)).mpr (by nlinarith)
+  have recovery : Singularity.param u = z := by
+    dsimp [u, poleParameter, Singularity.param]
+    rw [Real.sq_sqrt harg.le, show 1 + (Real.exp (radius - z) - 1) = Real.exp (radius - z) by ring,
+      Real.exp_sub, show Real.exp radius = 4 by exact Real.exp_log (by norm_num)]
+    rw [show (4 : ℝ) / (4 / Real.exp z) = Real.exp z by field_simp, Real.log_exp]
+  have hu : complexPole t = (u : ℂ) := by
+    unfold complexPole distanceToPole
+    rw [show (radius : ℂ) * (1 - (t : ℂ)) = ((radius - z : ℝ) : ℂ) by dsimp [z]; push_cast; ring]
+    rw [← Complex.ofReal_exp, ← Complex.ofReal_one, ← Complex.ofReal_sub]
+    rw [show (2⁻¹ : ℂ) = ((2⁻¹ : ℝ) : ℂ) by norm_num, ← Complex.ofReal_cpow harg.le]
+    simp only [u, poleParameter, Real.sqrt_eq_rpow, one_div]
+  have hl := Singularity.explicit_pole hup hul
+  rw [recovery] at hl
+  rw [complex_value (by linarith) ht', generating_eq zp hz, Complex.ofReal_exp, complexLogarithm, hu]
+  congr 1
+  rw [hl]
+  push_cast [z]
+  ring
+
+/-- The factorization branch on which the Cauchy coefficient formula can be used. -/
+theorem complex_closed_form {w : ℂ} (hw : ‖w‖ < 1) :
+    complexGenerating w = Complex.exp (complexLogarithm w) := by
+  have an₁ : AnalyticOnNhd ℂ complexGenerating (Metric.ball 0 1) := by
+    apply complex_expansion.analyticOnNhd.mono
+    intro w h; rw [Metric.mem_ball, dist_zero_right] at h
+    simpa [← ENNReal.ofReal_one, Metric.eball_ofReal] using h
+  have an₂ : AnalyticOnNhd ℂ (fun w => Complex.exp (complexLogarithm w)) (Metric.ball 0 1) := by
+    intro z hz
+    rw [Metric.mem_ball, dist_zero_right] at hz
+    apply (closed_form_analytic ((re_le_norm z).trans_lt hz) ?_).cexp
+    have rb : radius < Real.pi :=
+      (show radius < 2 by rw [radius_twice]; linarith [Real.log_lt_sub_one_of_pos (show (0 : ℝ) < 2 by norm_num) (by norm_num)]).trans_le Real.two_le_pi
+    simp only [distanceToPole, mul_im, ofReal_im, ofReal_re, sub_im, one_im, zero_sub, zero_mul, add_zero,
+      abs_mul, abs_of_pos Rpos, abs_neg]
+    exact (mul_lt_of_lt_one_right Rpos ((abs_im_le_norm z).trans_lt hz)).trans rb
+  let t₀ : ℝ := 3 / 4
+  have h₀ : (t₀ : ℂ) ∈ Metric.ball 0 1 := by norm_num [t₀, Metric.mem_ball]
+  have ht : Tendsto (ofReal : ℝ → ℂ) (𝓝[≠] t₀) (𝓝[≠] (t₀ : ℂ)) := by
+    apply tendsto_nhdsWithin_iff.mpr
+    refine ⟨Complex.continuous_ofReal.continuousAt.tendsto.mono_left nhdsWithin_le_nhds, ?_⟩
+    filter_upwards [self_mem_nhdsWithin (a := t₀) (s := {t₀}ᶜ)] with t ht
+    simpa using ht
+  have eq : complexGenerating =ᶠ[𝓝 (t₀ : ℂ)] (fun v => Complex.exp (complexLogarithm v)) := by
+    apply ((an₁ _ h₀).frequently_eq_iff_eventually_eq (an₂ _ h₀)).mp
+    apply Frequently.filter_mono _ ht
+    apply Eventually.frequently
+    change ∀ᶠ t : ℝ in 𝓝[≠] t₀, complexGenerating t = Complex.exp (complexLogarithm t)
+    have hi : Set.Ioo (1 / 2 : ℝ) 1 ∈ 𝓝 t₀ := Ioo_mem_nhds (by norm_num [t₀]) (by norm_num [t₀])
+    filter_upwards [nhdsWithin_le_nhds hi] with t ht
+    exact real_agreement ht.1 ht.2
+  exact an₁.eqOn_of_preconnected_of_eventuallyEq an₂ (convex_ball _ _).isPreconnected h₀ eq
+    (by simpa [Metric.mem_ball] using hw)
+
+#print axioms closed_form_analytic
+#print axioms complex_closed_form
+
+end SeparatedRises.Asymptotic
+end
+
+/-! # Uniform replacement of the analytic pole parameter by its linear term -/
+
+noncomputable section
+namespace SeparatedRises.Asymptotic
+
+open Complex
+
+private lemma half_norm (z : ℂ) : ‖z ^ (2⁻¹ : ℂ)‖ = √‖z‖ := by
+  rw [show (2⁻¹ : ℂ) = ((↑(2 : ℕ) : ℂ)⁻¹) by norm_num, norm_cpow_inv_nat z 2, Real.sqrt_eq_rpow]
+  norm_num
+
+/-- In the right half-plane the difference of the two inverse square roots
+is bounded by a constant times the square root of the distance to zero. -/
+theorem inverse_root_correction {z : ℂ} (hre : 0 < z.re) (hz : ‖z‖ ≤ 1 / 2) :
+    ‖((Complex.exp z - 1) ^ (2⁻¹ : ℂ))⁻¹ - (z ^ (2⁻¹ : ℂ))⁻¹‖ ≤ 2 * √‖z‖ := by
+  let q := Complex.exp z - 1
+  let u := q ^ (2⁻¹ : ℂ)
+  let v := z ^ (2⁻¹ : ℂ)
+  let N := ‖z‖
+  have zn : z ≠ 0 := by intro h; rw [h, zero_re] at hre; exact (lt_irrefl _ hre)
+  have Np : 0 < N := norm_pos_iff.mpr zn
+  have N2 : N ≤ 1/2 := hz
+  have herr : ‖q - z‖ ≤ N ^ 2 := norm_exp_sub_one_sub_id_le (by linarith)
+  have hq : N / 2 ≤ ‖q‖ := by
+    have hh := norm_sub_norm_le z q
+    rw [norm_sub_rev z q] at hh
+    change N - ‖q‖ ≤ ‖q - z‖ at hh
+    nlinarith [mul_nonneg Np.le (sub_nonneg.mpr N2)]
+  have hb : 0 < √(N / 2) := Real.sqrt_pos.mpr (by positivity)
+  have hu : √(N / 2) ≤ ‖u‖ := by rw [half_norm]; exact Real.sqrt_le_sqrt hq
+  have hv : ‖v‖ = √N := half_norm _
+  have hp : √(N / 2) ≤ v.re := by
+    rw [cpow_inv_two_re]
+    exact Real.sqrt_le_sqrt (by linarith)
+  have hs : √(N / 2) ≤ ‖u + v‖ := by
+    have hu0 : 0 ≤ u.re := by rw [cpow_inv_two_re]; positivity
+    exact (hp.trans (by rw [add_re]; linarith)).trans (re_le_norm _)
+  have une : u ≠ 0 := norm_pos_iff.mp (hb.trans_le hu)
+  have vne : v ≠ 0 := norm_pos_iff.mp (hv.symm ▸ Real.sqrt_pos.mpr Np)
+  have sne : u + v ≠ 0 := norm_pos_iff.mp (hb.trans_le hs)
+  have hu2 : u ^ 2 = q := by
+    exact cpow_ofNat_inv_pow q 2
+  have hv2 : v ^ 2 = z := by
+    exact cpow_ofNat_inv_pow z 2
+  have id : u⁻¹ - v⁻¹ = (z - q) / (u * v * (u + v)) := by
+    field_simp [une, vne, sne]
+    linear_combination hv2 - hu2
+  have hd : N / 2 * √N ≤ ‖u * v * (u + v)‖ := by
+    rw [norm_mul, norm_mul, hv]
+    calc
+      N / 2 * √N = √(N / 2) * √N * √(N / 2) := by
+        rw [show √(N / 2) * √N * √(N / 2) = (√(N / 2))^2 * √N by ring,
+          Real.sq_sqrt (by positivity)]
+      _ ≤ _ := mul_le_mul (mul_le_mul_of_nonneg_right hu (Real.sqrt_nonneg _)) hs hb.le (by positivity)
+  change ‖u⁻¹ - v⁻¹‖ ≤ _
+  rw [id, norm_div, norm_sub_rev]
+  apply (div_le_iff₀ (norm_pos_iff.mpr (mul_ne_zero (mul_ne_zero une vne) sne))).mpr
+  calc
+    ‖q - z‖ ≤ N ^ 2 := herr
+    _ = (2 * √N) * (N / 2 * √N) := by nlinarith [Real.sq_sqrt Np.le]
+    _ ≤ _ := mul_le_mul_of_nonneg_left hd (by positivity)
+
+#print axioms inverse_root_correction
+
+end SeparatedRises.Asymptotic
+end
+
+/-! # The amplitude of the complex dominant singularity -/
+
+noncomputable section
+namespace SeparatedRises.Asymptotic
+
+open Complex Filter Set
+open SeparatedRises.Analytic
+open scoped Topology
+
+private lemma arctan_deriv_zero : HasDerivAt Complex.arctan 1 0 := by
+  let numerator (z : ℂ) := 1 + z*I
+  let denominator (z : ℂ) := 1 - z*I
+  let q (z : ℂ) := numerator z / denominator z
+  have hn : HasDerivAt numerator I 0 := by
+    simpa [numerator] using ((hasDerivAt_id (0:ℂ)).mul_const I).const_add 1
+  have hd : HasDerivAt denominator (-I) 0 := by
+    simpa [denominator] using ((hasDerivAt_id (0:ℂ)).mul_const I).const_sub 1
+  have hq : HasDerivAt q (2*I) 0 := by
+    have hh := hn.div hd (show denominator 0 ≠ 0 by simp [denominator])
+    change HasDerivAt q _ _ at hh
+    convert hh using 1
+    simp [numerator, denominator]
+    ring
+  have hs : q 0 ∈ slitPlane := by simp [q, numerator, denominator, mem_slitPlane_iff]
+  have hlog := ((Complex.hasDerivAt_log hs).comp (0 : ℂ) hq).const_mul (-I/2)
+  change HasDerivAt Complex.arctan _ _ at hlog
+  convert hlog using 1
+  simp only [q, numerator, denominator, zero_mul, add_zero, sub_zero, inv_one, one_mul]
+  linear_combination Complex.I_sq
+
+private lemma arctan_quotient : Tendsto (fun z : ℂ => Complex.arctan z / z) (𝓝[≠] 0) (𝓝 1) := by
+  have h := arctan_deriv_zero.tendsto_slope
+  change Tendsto (fun z => slope Complex.arctan 0 z) _ _ at h
+  have h0 : Complex.arctan 0 = 0 := by simp [Complex.arctan]
+  simp only [slope_def_field, h0, sub_zero] at h
+  exact h
+
+def poleCore (w : ℂ) : ℂ := (Real.pi : ℂ) * ((distanceToPole w) ^ (2⁻¹ : ℂ))⁻¹
+
+def puncturedDisk := Metric.closedBall (0 : ℂ) 1 \ {1}
+
+private lemma puncturedDisk_re {w : ℂ} (hw : w ∈ puncturedDisk) : w.re < 1 := by
+  have hh := Metric.mem_closedBall.mp hw.1
+  rw [dist_zero_right] at hh
+  have hre := (re_le_norm w).trans hh
+  by_contra! h
+  have eq : w.re = 1 := le_antisymm hre h
+  have him : w.im = 0 := by
+    have hsq := Complex.sq_norm_sub_sq_re w
+    rw [eq] at hsq
+    nlinarith [sq_nonneg w.im, norm_nonneg w]
+  apply hw.2
+  apply Set.mem_singleton_iff.mpr
+  exact Complex.ext (by simpa using eq) (by simpa using him)
+
+private lemma distance_pos {w : ℂ} (hw : w ∈ puncturedDisk) : 0 < (distanceToPole w).re := by
+  simpa [distanceToPole] using (mul_pos Rpos (sub_pos.mpr (puncturedDisk_re hw)))
+
+private lemma pole_tendsto : Tendsto complexPole (𝓝[puncturedDisk] (1 : ℂ)) (𝓝 0) := by
+  have h : Tendsto distanceToPole (𝓝[puncturedDisk] (1 : ℂ)) (𝓝 0) := by
+    have c : Continuous distanceToPole := by unfold distanceToPole; fun_prop
+    simpa [distanceToPole] using (c.continuousAt (x := (1 : ℂ))).tendsto.mono_left nhdsWithin_le_nhds
+  have root : ContinuousAt (fun z : ℂ => z ^ (2⁻¹ : ℂ)) 0 :=
+    Complex.continuousAt_cpow_const_of_re_pos (Or.inl (by simp)) (by norm_num)
+  have h' : Tendsto (fun w => Complex.exp (distanceToPole w) - 1) (𝓝[puncturedDisk] (1 : ℂ)) (𝓝 0) := by
+    simpa using ((continuous_exp.tendsto 0).comp h).sub_const 1
+  have root' : Tendsto (fun z : ℂ => z ^ (2⁻¹ : ℂ)) (𝓝 0) (𝓝 0) := by
+    simpa only [zero_cpow (by norm_num : (2⁻¹ : ℂ) ≠ 0)] using root.tendsto
+  unfold complexPole
+  exact root'.comp h'
+
+private lemma parameter_correction : Tendsto (fun w => (complexPole w)⁻¹ - ((distanceToPole w) ^ (2⁻¹ : ℂ))⁻¹)
+    (𝓝[puncturedDisk] (1 : ℂ)) (𝓝 0) := by
+  have c : Continuous distanceToPole := by unfold distanceToPole; fun_prop
+  have h : Tendsto distanceToPole (𝓝[puncturedDisk] (1 : ℂ)) (𝓝 0) := by
+    simpa [distanceToPole] using (c.continuousAt (x := (1 : ℂ))).tendsto.mono_left nhdsWithin_le_nhds
+  apply tendsto_zero_iff_norm_tendsto_zero.mpr
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' (g := fun _ => (0 : ℝ))
+    (h := fun w => 2 * √‖distanceToPole w‖) tendsto_const_nhds ?_ ?_ ?_
+  · have hh : Tendsto (fun w => ‖distanceToPole w‖) (𝓝[puncturedDisk] (1 : ℂ)) (𝓝 0) := by
+      simpa using h.norm
+    simpa using (((Real.continuous_sqrt.tendsto 0).comp hh).const_mul 2)
+  · exact Eventually.of_forall (fun _ => norm_nonneg _)
+  · filter_upwards [self_mem_nhdsWithin, h.norm.eventually_lt_const (show ‖(0:ℂ)‖ < (1:ℝ)/2 by simp)] with w hw hn
+    exact inverse_root_correction (distance_pos hw) hn.le
+
+private lemma pole_nonzero {w : ℂ} (hw : w ∈ puncturedDisk) : complexPole w ≠ 0 := by
+  have h : (Complex.exp (distanceToPole w) - 1) ≠ 0 := by
+    intro hz
+    have hv : Complex.exp (distanceToPole w) = 1 := sub_eq_zero.mp hz
+    have hs : Real.exp (distanceToPole w).re = 1 := by simpa [Complex.norm_exp] using congrArg norm hv
+    exact (Real.one_lt_exp_iff.mpr (distance_pos hw)).ne' hs
+  exact cpow_ne_zero_iff.mpr (Or.inl h)
+
+/-- Uniform complex approach to the same constant found on the real radius. -/
+theorem log_amplitude : Tendsto (fun w => complexLogarithm w - poleCore w)
+    (𝓝[puncturedDisk] (1 : ℂ)) (𝓝 ((Real.log 2 - 3 : ℝ) : ℂ)) := by
+  have p : Tendsto complexPole (𝓝[puncturedDisk] (1 : ℂ)) (𝓝[≠] 0) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨pole_tendsto, ?_⟩
+    filter_upwards [self_mem_nhdsWithin] with w hw
+    exact pole_nonzero hw
+  have l : (radius : ℂ) / 2 = (Real.log 2 : ℂ) := by
+    have hr : radius = Real.log 2 + Real.log 2 := by
+      rw [radius, show (4 : ℝ) = 2 * 2 by norm_num, Real.log_mul (by norm_num) (by norm_num)]
+    rw [hr]; push_cast; ring
+  have h1 : Tendsto (fun w : ℂ => (radius : ℂ) * w / 2) (𝓝[puncturedDisk] (1 : ℂ)) (𝓝 (Real.log 2 : ℂ)) := by
+    have h : Tendsto (fun w : ℂ => w) (𝓝[puncturedDisk] (1 : ℂ)) (𝓝 1) := nhdsWithin_le_nhds
+    simpa only [mul_one, l] using (h.const_mul (radius : ℂ)).div_const 2
+  have limit := (h1.sub ((arctan_quotient.comp p).const_mul 3)).add (parameter_correction.const_mul (Real.pi : ℂ))
+  simp only [mul_one, mul_zero, add_zero, ofReal_sub, ofReal_ofNat] at limit ⊢
+  apply limit.congr'
+  filter_upwards with w
+  simp only [Function.comp_apply, complexLogarithm, poleCore, div_eq_mul_inv]
+  ring
+
+def regularizedLog (w : ℂ) : ℂ :=
+  if w = 1 then ((Real.log 2 - 3 : ℝ) : ℂ) else complexLogarithm w - poleCore w
+
+private lemma im_distance_small {w : ℂ} (hw : ‖w‖ ≤ 1) : |(distanceToPole w).im| < Real.pi := by
+  have rb : radius < Real.pi := by
+    have h : radius < 2 := by
+      rw [radius, show (4 : ℝ) = 2 * 2 by norm_num, Real.log_mul (by norm_num) (by norm_num)]
+      linarith [Real.log_lt_sub_one_of_pos (show (0 : ℝ) < 2 by norm_num) (by norm_num)]
+    exact h.trans_le Real.two_le_pi
+  simp only [distanceToPole, mul_im, ofReal_im, ofReal_re, sub_im, one_im, zero_sub, zero_mul, add_zero,
+    abs_mul, abs_of_pos Rpos, abs_neg]
+  exact (mul_le_of_le_one_right Rpos.le ((abs_im_le_norm w).trans hw)).trans_lt rb
+
+theorem regularizedLog_continuous : ContinuousOn regularizedLog (Metric.closedBall 0 1) := by
+  intro w hw
+  by_cases h : w = 1
+  · subst w
+    have he : regularizedLog =ᶠ[𝓝[puncturedDisk] (1 : ℂ)] (fun v => complexLogarithm v - poleCore v) := by
+      filter_upwards [self_mem_nhdsWithin] with w hw
+      simp [regularizedLog, show w ≠ 1 from hw.2]
+    have hs : ContinuousWithinAt regularizedLog puncturedDisk 1 := by
+      simpa [ContinuousWithinAt, regularizedLog] using log_amplitude.congr' he.symm
+    have e : insert (1 : ℂ) puncturedDisk = Metric.closedBall 0 1 := by
+      ext z
+      by_cases hz : z = 1
+      · subst z; simp [Metric.mem_closedBall]
+      · simp [puncturedDisk, hz]
+    rw [← e]
+    exact hs.insert
+  · have hnorm : ‖w‖ ≤ 1 := by simpa [Metric.mem_closedBall] using hw
+    have hm : w ∈ puncturedDisk := ⟨hw, h⟩
+    have an := closed_form_analytic (puncturedDisk_re hm) (im_distance_small hnorm)
+    have hs : distanceToPole w ∈ slitPlane := mem_slitPlane_iff.mpr (Or.inl (distance_pos hm))
+    have p : AnalyticAt ℂ (fun z => (distanceToPole z) ^ (2⁻¹ : ℂ)) w := by
+      unfold distanceToPole at *
+      exact (analyticAt_const.mul (analyticAt_const.sub analyticAt_id)).cpow analyticAt_const hs
+    have hp : (distanceToPole w) ^ (2⁻¹ : ℂ) ≠ 0 := cpow_ne_zero_iff.mpr (Or.inl (slitPlane_ne_zero hs))
+    have core : AnalyticAt ℂ poleCore w := analyticAt_const.mul (p.inv hp)
+    have e : (fun z => complexLogarithm z - poleCore z) =ᶠ[𝓝 w] regularizedLog := by
+      filter_upwards [eventually_ne_nhds h] with z hz
+      simp [regularizedLog, hz]
+    exact ((an.sub core).continuousAt.congr e).continuousWithinAt
+
+/-- A uniform bound for the regular factor on all radii below one. -/
+theorem bounded_regularized_log : ∃ M : ℝ, ∀ w : ℂ, ‖w‖ < 1 → ‖complexLogarithm w - poleCore w‖ ≤ M := by
+  have hc : IsCompact (Metric.closedBall (0 : ℂ) 1) := isCompact_closedBall _ _
+  obtain ⟨M, hM⟩ := (hc.image_of_continuousOn regularizedLog_continuous.norm).bddAbove
+  refine ⟨M, fun w hw => ?_⟩
+  have hm : w ∈ Metric.closedBall (0 : ℂ) 1 := mem_closedBall_zero_iff.mpr hw.le
+  have hn : w ≠ 1 := by intro he; simp [he] at hw
+  simpa [regularizedLog, hn] using hM ⟨w, hm, rfl⟩
+
+#print axioms log_amplitude
+#print axioms bounded_regularized_log
+
+end SeparatedRises.Asymptotic
+end
+
+/-! # Gaussian and off-center bounds for the inverse square-root saddle
+
+Hrishikesh Huilgolkar. The same estimate gives a Gaussian bound on the
+central arc and a uniform exponential gap outside that arc.
+-/
+
+noncomputable section
+namespace SeparatedRises.Asymptotic
+
+open Complex
+
+private lemma sqrt_lower {x : ℝ} (hx0 : 0 ≤ x) (hx1 : x ≤ 1) :
+    1 + x / 3 ≤ √(1 + x) := by
+  apply (Real.le_sqrt (by positivity : 0 ≤ 1 + x / 3) (by positivity)).mpr
+  nlinarith [mul_nonneg hx0 (sub_nonneg.mpr hx1)]
+
+private lemma reciprocal_linear {x : ℝ} (hx0 : 0 ≤ x) (hx1 : x ≤ 1) :
+    (1 + x / 9)⁻¹ ≤ 1 - x / 18 := by
+  rw [← one_div, div_le_iff₀ (by positivity : 0 < 1 + x / 9)]
+  nlinarith [mul_nonneg hx0 (sub_nonneg.mpr hx1)]
+
+private lemma angular_norm_sq (r θ : ℝ) :
+    ‖(1 : ℂ) - circleMap 0 r θ‖^2 = (1 - r)^2 + 2 * r * (1 - Real.cos θ) := by
+  rw [Complex.sq_norm, Complex.normSq_apply, circleMap_zero, Complex.exp_mul_I,
+    ← Complex.ofReal_cos, ← Complex.ofReal_sin]
+  simp only [sub_re, sub_im, one_re, one_im, mul_re, mul_im, add_re, add_im, I_re,
+    I_im, ofReal_re, ofReal_im, zero_mul, mul_zero, mul_one, sub_zero, add_zero, zero_add]
+  linear_combination r^2 * Real.sin_sq_add_cos_sq θ
+
+/-- Uniform suppression on an entire coefficient circle. The minimum is quadratic
+on the central arc and equals one outside it. -/
+theorem inverse_sqrt_angular_bound {r θ : ℝ} (hr : 1/2 ≤ r) (hr1 : r < 1)
+    (hθ : |θ| ≤ Real.pi) :
+    (((1 : ℂ) - circleMap 0 r θ) ^ ((-(1/2 : ℝ)) : ℂ)).re ≤
+      (√(1 - r))⁻¹ * (1 - min ((θ / (1 - r))^2) 1 / 144) := by
+  let δ := 1 - r
+  have δp : 0 < δ := sub_pos.mpr hr1
+  let m := min ((θ / δ)^2) 1
+  have m0 : 0 ≤ m := le_min (sq_nonneg _) zero_le_one
+  have m1 : m ≤ 1 := min_le_right _ _
+  let x := m / 8
+  have x0 : 0 ≤ x := by dsimp [x]; positivity
+  have x1 : x ≤ 1 := by dsimp [x]; linarith
+  have c : θ^2 / 8 ≤ 1 - Real.cos θ := by
+    have p := Real.pi_pos
+    have p2 : Real.pi^2 ≤ 16 := by nlinarith [Real.pi_lt_four]
+    have k : (1 : ℝ) / 8 ≤ 2 / Real.pi^2 := by
+      rw [le_div_iff₀ (sq_pos_of_pos p)]; linarith
+    have h := mul_le_mul_of_nonneg_right k (sq_nonneg θ)
+    linarith [Real.cos_le_one_sub_mul_cos_sq hθ]
+  have c' : θ^2 / 8 ≤ 2 * r * (1 - Real.cos θ) :=
+    c.trans (le_mul_of_one_le_left (sub_nonneg.mpr (Real.cos_le_one _)) (by linarith))
+  have mm : δ^2 * m ≤ θ^2 := by
+    have h := mul_le_mul_of_nonneg_left (min_le_left ((θ / δ)^2) 1) (sq_nonneg δ)
+    change δ^2 * m ≤ _ at h
+    refine h.trans_eq ?_
+    field_simp
+  let q := ‖(1 : ℂ) - circleMap 0 r θ‖
+  have q0 : 0 ≤ q := norm_nonneg _
+  have q2 : δ^2 * (1 + x) ≤ q^2 := by
+    dsimp [q]
+    rw [angular_norm_sq]
+    change δ^2 * (1 + m / 8) ≤ δ^2 + 2 * r * (1 - Real.cos θ)
+    nlinarith
+  have q' : δ * √(1 + x) ≤ q := by
+    have hp : 0 ≤ δ * √(1 + x) := by positivity
+    apply le_of_pow_le_pow_left₀ (n := 2) (by decide) q0
+    rw [mul_pow, Real.sq_sqrt (by positivity : 0 ≤ 1 + x)]
+    exact q2
+  have q4 : √δ * (1 + x / 9) ≤ √q := by
+    have h := (mul_le_mul_of_nonneg_left (sqrt_lower x0 x1) δp.le).trans q'
+    have hx' : 0 ≤ x / 3 := by positivity
+    have hx'' : x / 3 ≤ 1 := by linarith
+    calc
+      √δ * (1 + x / 9) = √δ * (1 + (x / 3) / 3) := by ring
+      _ ≤ √δ * √(1 + x / 3) := mul_le_mul_of_nonneg_left (sqrt_lower hx' hx'') (by positivity)
+      _ ≤ √q := by simpa [Real.sqrt_mul δp.le] using (Real.sqrt_le_sqrt h)
+  calc
+    _ ≤ ‖((1 : ℂ) - circleMap 0 r θ) ^ ((-(1/2 : ℝ)) : ℂ)‖ := Complex.re_le_norm _
+    _ = (√q)⁻¹ := by
+      change ‖((1 : ℂ) - circleMap 0 r θ) ^ (-(↑(1/2 : ℝ)) : ℂ)‖ = _
+      rw [← Complex.ofReal_neg, Complex.norm_cpow_real]
+      change q ^ (-(1/2 : ℝ)) = _
+      rw [Real.rpow_neg q0, ← Real.sqrt_eq_rpow]
+    _ ≤ (√δ * (1 + x / 9))⁻¹ := inv_anti₀ (by positivity) q4
+    _ ≤ _ := by
+      rw [mul_inv]
+      apply mul_le_mul_of_nonneg_left _ (by positivity)
+      simpa [x, m, δ, div_div, show (8 : ℝ) * 18 = 144 by norm_num] using reciprocal_linear x0 x1
+
+#print axioms inverse_sqrt_angular_bound
+
+end SeparatedRises.Asymptotic
+end
+
+/-! # The second-order expansion on the central coefficient arc -/
+
+noncomputable section
+namespace SeparatedRises.Asymptotic
+
+open Asymptotics Complex Filter Finset Set
+open scoped Topology
+
+private theorem binomial_second_order :
+    (fun x : ℂ => (1 + x) ^ (-(1/2) : ℂ) - (1 - x/2 + 3*x^2/8)) =o[𝓝 0]
+      (fun x => x^2) := by
+  let p := binomialSeries ℂ (-(1/2) : ℂ)
+  have h := (Complex.one_add_cpow_hasFPowerSeriesAt_zero (a := (-(1/2) : ℂ))).isBigO_sub_partialSum_pow 3
+  have choose : Ring.choose (-(1/2) : ℂ) 2 = 3/8 := by
+    have h := Ring.descPochhammer_eq_factorial_smul_choose (-(1/2) : ℂ) 2
+    norm_num [descPochhammer_succ_right, Polynomial.smeval_mul] at h
+    linear_combination -h/2
+  have Taylor (x : ℂ) : p.partialSum 3 x = 1 - x/2 + 3*x^2/8 := by
+    simp [p, FormalMultilinearSeries.partialSum, binomialSeries, Finset.sum_range_succ]
+    ring_nf at choose ⊢
+    rw [choose]
+  simp only [zero_add] at h
+  change (fun x : ℂ => (1 + x) ^ (-(1/2) : ℂ) - p.partialSum 3 x) =O[𝓝 0] _ at h
+  simp_rw [Taylor] at h
+  have hh : (fun x : ℂ => ‖x‖^3) =o[𝓝 0] (fun x => x^2) := by
+    simpa only [← norm_pow, isLittleO_norm_left] using (isLittleO_pow_pow (𝕜 := ℂ) (show 2 < 3 by decide))
+  exact h.trans_isLittleO hh
+
+def arcParameter (b t : ℂ) := (1 - t^4) * (Complex.exp (b*t^5) - 1) / t^4
+
+private lemma arc_parameter_first (b : ℂ) :
+    Tendsto (fun t => (arcParameter b t - b*t)/t^2) (𝓝[≠] 0) (𝓝 0) := by
+  have ht : Tendsto (fun t : ℂ => t) (𝓝[≠] (0:ℂ)) (𝓝 0) := nhdsWithin_le_nhds
+  have he := (Complex.exp_sub_sum_range_isBigO_pow 2).comp_tendsto
+    (show Tendsto (fun t : ℂ => b*t^5) (𝓝[≠] (0:ℂ)) (𝓝 0) by simpa using (ht.pow 5).const_mul b)
+  have he' : (fun t : ℂ => Complex.exp (b*t^5) - (1 + b*t^5)) =O[𝓝[≠] 0] (fun t => (b*t^5)^2) := by
+    simpa [Finset.sum_range_succ, Function.comp_def] using he
+  have hp : (fun t : ℂ => (b*t^5)^2) =o[𝓝[≠] (0:ℂ)] (fun t => t^6) := by
+    have h : (fun t : ℂ => b^2 * t^10) =o[𝓝[≠] (0:ℂ)] (fun t => t^6) :=
+      ((isLittleO_pow_pow (𝕜 := ℂ) (show 6 < 10 by decide)).mono nhdsWithin_le_nhds).const_mul_left (b^2)
+    apply h.congr_left
+    intro t
+    rw [mul_pow, ← pow_mul]
+  have e := (he'.trans_isLittleO hp).tendsto_div_nhds_zero
+  have h := ((tendsto_const_nhds.sub (ht.pow 4) : Tendsto (fun t : ℂ => 1 - t^4) _ (𝓝 (1 - 0^4))).mul e).sub
+    ((ht.pow 3).const_mul b)
+  simp only [zero_pow (by decide : (4:ℕ) ≠ 0), zero_pow (by decide : (3:ℕ) ≠ 0), sub_zero, mul_zero] at h
+  apply h.congr'
+  filter_upwards [self_mem_nhdsWithin (a := (0:ℂ)) (s := {(0:ℂ)}ᶜ)] with t ht0
+  have hn : t ≠ 0 := ht0
+  unfold arcParameter
+  field_simp [hn]
+  ring
+
+/-- On the central arc, expanding the inverse square root gives exactly the
+quadratic term that produces the Gaussian in Cauchy's integral. -/
+theorem central_arc_limit (b : ℂ) :
+    Tendsto (fun t : ℂ => ((1 - arcParameter b t) ^ (-(1/2) : ℂ) - 1 - b*t/2)/t^2)
+      (𝓝[≠] 0) (𝓝 (3*b^2/8)) := by
+  have ht : Tendsto (fun t : ℂ => t) (𝓝[≠] (0:ℂ)) (𝓝 0) := nhdsWithin_le_nhds
+  have ha := arc_parameter_first b
+  have hv : Tendsto (fun t => arcParameter b t/t) (𝓝[≠] 0) (𝓝 b) := by
+    have h := (ha.mul ht).const_add b
+    simp only [mul_zero, add_zero] at h
+    apply h.congr'
+    filter_upwards [self_mem_nhdsWithin (a := (0:ℂ)) (s := {(0:ℂ)}ᶜ)] with t ht0
+    have hn : t ≠ 0 := ht0
+    field_simp [hn]
+    ring
+  have hw : Tendsto (arcParameter b) (𝓝[≠] 0) (𝓝 0) := by
+    have h := hv.mul ht
+    rw [mul_zero] at h
+    apply h.congr'
+    filter_upwards [self_mem_nhdsWithin (a := (0:ℂ)) (s := {(0:ℂ)}ᶜ)] with t ht0
+    exact div_mul_cancel₀ _ (show t ≠ 0 from ht0)
+  have hsmall := binomial_second_order.comp_tendsto (by simpa using hw.neg)
+  have hs := hsmall.tendsto_div_nhds_zero
+  have hscaled := hs.mul (hv.pow 2)
+  have total := (hscaled.add (ha.div_const 2)).add ((hv.pow 2).const_mul (3/8 : ℂ))
+  simp only [zero_mul, zero_div, zero_add] at total
+  convert total.congr' ?_ using 1
+  · ring
+  · filter_upwards [self_mem_nhdsWithin (a := (0:ℂ)) (s := {(0:ℂ)}ᶜ)] with t ht0
+    have hn : t ≠ 0 := ht0
+    dsimp only [Function.comp_apply]
+    by_cases hz : arcParameter b t = 0
+    · simp [hz, hn]
+      ring
+    · field_simp [hn, hz]
+      ring
+
+#print axioms central_arc_limit
+
+end SeparatedRises.Asymptotic
+end
+
+/-! # Radius and normalization for the individual-coefficient equivalent -/
+
+noncomputable section
+namespace SeparatedRises.Asymptotic
+
+open Filter Real
+open scoped Topology
+
+def saddleGap (n : ℕ) := saddleConstant / (cubeScale n)^2
+
+def saddleRadius (n : ℕ) := 1 - saddleGap n
+
+def coefficientEquivalentScale (n : ℕ) :=
+  exp (3 * saddleConstant * cubeScale n) / ((cubeScale n)^2 * √(cubeScale n))
+
+def coefficientEquivalentConstant := 2 * exp (-3) * √saddleConstant / √(3 * π)
+
+theorem saddleGap_tendsto : Tendsto saddleGap atTop (𝓝 0) :=
+  tendsto_const_nhds.div_atTop ((tendsto_pow_atTop (by decide : 2 ≠ 0)).comp cube_infty)
+
+theorem saddleRadius_eventually : ∀ᶠ n : ℕ in atTop, 0 < saddleRadius n ∧ saddleRadius n < 1 := by
+  filter_upwards [saddleGap_tendsto.eventually_lt_const (show (0:ℝ) < 1 by norm_num),
+    eventually_gt_atTop (0 : ℕ)] with n hn hp
+  have h : 0 < saddleGap n := div_pos Kpos (sq_pos_of_pos (cube_pos hp))
+  dsimp [saddleRadius]
+  exact ⟨by linarith, by linarith⟩
+
+private lemma times_gap {n : ℕ} (hn : 0 < n) :
+    n * saddleGap n = saddleConstant * cubeScale n := by
+  nth_rw 1 [← cube_cube n]
+  unfold saddleGap
+  field_simp [(cube_pos hn).ne']
+
+private lemma times_gap_sq {n : ℕ} (hn : 0 < n) :
+    n * (saddleGap n)^2 = saddleConstant^2 / cubeScale n := by
+  rw [pow_two, ← mul_assoc, times_gap hn]
+  unfold saddleGap
+  field_simp [(cube_pos hn).ne']
+
+/-- The Cauchy radius contributes the exponential of the linear gap, with
+a multiplicative error tending to one. -/
+theorem radius_normalization :
+    Tendsto (fun n : ℕ => (saddleRadius n)⁻¹ ^ n / exp (saddleConstant * cubeScale n))
+      atTop (𝓝 1) := by
+  have hsmall : Tendsto (fun n : ℕ => n * (saddleGap n)^2) atTop (𝓝 0) := by
+    apply (tendsto_const_nhds.div_atTop (a := saddleConstant^2) cube_infty).congr'
+    filter_upwards [eventually_gt_atTop (0 : ℕ)] with n hn
+    exact (times_gap_sq hn).symm
+  have hmain : Tendsto (fun n : ℕ => -(n : ℝ) * log (saddleRadius n) - saddleConstant * cubeScale n)
+      atTop (𝓝 0) := by
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le' (g := fun _ => (0 : ℝ))
+      (h := fun n : ℕ => 2 * (n * (saddleGap n)^2)) tendsto_const_nhds ?_ ?_ ?_
+    · simpa using hsmall.const_mul 2
+    · filter_upwards [saddleRadius_eventually, eventually_gt_atTop (0 : ℕ)] with n hn hpos
+      rw [← times_gap hpos]
+      have h := log_le_sub_one_of_pos hn.1
+      change log (saddleRadius n) ≤ (1 - saddleGap n) - 1 at h
+      nlinarith [mul_nonneg (Nat.cast_nonneg (α:=ℝ) n)
+        (show 0 ≤ -saddleGap n - log (saddleRadius n) by exact sub_nonneg.mpr (by linarith [h]))]
+    · filter_upwards [saddleRadius_eventually, eventually_gt_atTop (0 : ℕ),
+        saddleGap_tendsto.eventually_lt_const (show (0 : ℝ) < 1/2 by norm_num)] with n hn hpos hh
+      let d := saddleGap n
+      have d0 : 0 ≤ d := (div_pos Kpos (sq_pos_of_pos (cube_pos hpos))).le
+      have d1 : d < 1 / 2 := hh
+      have hl := one_sub_inv_le_log_of_pos hn.1
+      have key : -log (saddleRadius n) - d ≤ 2*d^2 := by
+        have h₁ : (saddleRadius n)⁻¹ - 1 - d = d^2 / saddleRadius n := by
+          have hr : saddleRadius n = 1 - d := rfl
+          rw [hr]; field_simp [show 1-d ≠ 0 from sub_ne_zero.mpr (by linarith)]
+          ring
+        have h₂ : d^2 / saddleRadius n ≤ 2*d^2 := by
+          rw [div_le_iff₀ hn.1]
+          change d^2 ≤ 2*d^2*(1-d)
+          nlinarith [mul_nonneg (sq_nonneg d) (show 0 ≤ 1-2*d by linarith)]
+        linarith
+      rw [← times_gap hpos]
+      nlinarith [mul_le_mul_of_nonneg_left key (Nat.cast_nonneg (α:=ℝ) n)]
+  have h := continuous_exp.continuousAt.tendsto.comp hmain
+  rw [exp_zero] at h
+  apply h.congr'
+  filter_upwards [saddleRadius_eventually] with n hn
+  dsimp only [Function.comp_apply]
+  rw [exp_sub, neg_mul, exp_neg, exp_nat_mul, exp_log hn.1, inv_pow]
+
+/-- Dividing the angular integral by its central scale is the remaining
+limit needed for the individual coefficient equivalent. -/
+theorem equivalent_of_angular_limit
+    (h : Tendsto (fun n : ℕ => (saddleRadius n)^n * weight n *
+      ((cubeScale n)^2 * √(cubeScale n)) / exp (2 * saddleConstant * cubeScale n))
+      atTop (𝓝 coefficientEquivalentConstant)) :
+    Tendsto (fun n : ℕ => weight n / coefficientEquivalentScale n)
+      atTop (𝓝 coefficientEquivalentConstant) := by
+  have lim := h.mul radius_normalization
+  rw [mul_one] at lim
+  apply lim.congr'
+  filter_upwards [saddleRadius_eventually, eventually_gt_atTop (0 : ℕ)] with n hn hp
+  dsimp only [coefficientEquivalentScale]
+  rw [inv_pow, show 3 * saddleConstant * cubeScale n =
+    (2 * saddleConstant * cubeScale n) + (saddleConstant * cubeScale n) by ring, exp_add]
+  field_simp [hn.1.ne', (cube_pos hp).ne']
+
+#print axioms radius_normalization
+#print axioms equivalent_of_angular_limit
+
+end SeparatedRises.Asymptotic
+end
+
+/-! # Central and off-center estimates for the actual coefficient integral -/
+
+noncomputable section
+namespace SeparatedRises.Asymptotic
+
+open Complex Filter Set
+open SeparatedRises.Analytic
+open scoped Topology
+
+def poleConstant := Real.pi / √radius
+
+lemma poleConstant_pos : 0 < poleConstant := div_pos Real.pi_pos (Real.sqrt_pos.mpr Rpos)
+
+def trialRadius (t : ℝ) := 1 - t^4
+
+def trialFrequency (t : ℝ) := poleConstant / (2 * t^6)
+
+def normalizedIntegrand (t θ : ℝ) : ℂ :=
+  complexGenerating (circleMap 0 (trialRadius t) θ) *
+    Complex.exp (-(↑(poleConstant/t^2) : ℂ) - ↑(trialFrequency t) * (θ * I))
+
+private theorem positive_scale_cpow {r : ℝ} (hr : 0 < r) (z v : ℂ) :
+    ((r : ℂ)*z)^v = (r : ℂ)^v * z^v := by
+  by_cases hz : z = 0
+  · subst z
+    by_cases h : v = 0
+    · simp [h]
+    · simp [Complex.zero_cpow h]
+  · rw [Complex.cpow_def_of_ne_zero (mul_ne_zero (ofReal_ne_zero.mpr hr.ne') hz),
+      Complex.log_ofReal_mul hr hz, add_mul, Complex.exp_add,
+      Complex.ofReal_log hr.le, ← Complex.cpow_def_of_ne_zero (ofReal_ne_zero.mpr hr.ne'),
+      ← Complex.cpow_def_of_ne_zero hz]
+
+private theorem inverse_root_positive {r : ℝ} (hr : 0 < r) :
+    (r : ℂ) ^ (-(1/2) : ℂ) = ((√r)⁻¹ : ℝ) := by
+  rw [Real.sqrt_eq_rpow, ← Real.rpow_neg hr.le,
+    Complex.ofReal_cpow hr.le]
+  push_cast
+  ring_nf
+
+theorem poleCore_eq (w : ℂ) : poleCore w = (poleConstant : ℂ) * (1 - w) ^ (-(1/2) : ℂ) := by
+  unfold poleCore distanceToPole poleConstant
+  rw [← Complex.cpow_neg, show -(2⁻¹ : ℂ) = -(1/2) by norm_num,
+    positive_scale_cpow Rpos, inverse_root_positive Rpos]
+  push_cast
+  ring
+
+private lemma trial_radius_bounds {t : ℝ} (ht : 0 < t) (h1 : t < 1/2) :
+    1/2 ≤ trialRadius t ∧ trialRadius t < 1 := by
+  have h : t^4 ≤ (1/2:ℝ)^4 := pow_le_pow_left₀ ht.le h1.le _
+  have hp : 0 < t^4 := pow_pos ht _
+  dsimp [trialRadius]
+  constructor <;> linarith
+
+private lemma point_in_disk {t θ : ℝ} (ht : 0 < t) (h1 : t < 1/2) :
+    ‖circleMap 0 (trialRadius t) θ‖ < 1 := by
+  obtain ⟨h, hh⟩ := trial_radius_bounds ht h1
+  simpa [norm_circleMap_zero, abs_of_nonneg (show 0 ≤ trialRadius t by linarith)] using hh
+
+private lemma phase_expansion {t : ℝ} (ht : 0 < t) (v : ℝ) :
+    poleCore (circleMap 0 (trialRadius t) (t^5*v)) - ↑(poleConstant/t^2) -
+        ↑(trialFrequency t) * ((↑(t^5*v) : ℂ)*I) =
+      (poleConstant : ℂ) * (((1 - arcParameter (↑v*I) t) ^ (-(1/2) : ℂ) - 1 - (↑v*I)*t/2)/(t:ℂ)^2) := by
+  have hparam : (1 : ℂ) - circleMap 0 (trialRadius t) (t^5*v) =
+      (↑(t^4) : ℂ) * (1 - arcParameter (↑v*I) t) := by
+    rw [circleMap_zero]
+    dsimp [trialRadius, arcParameter]
+    push_cast
+    have tn : (t : ℂ) ≠ 0 := ofReal_ne_zero.mpr ht.ne'
+    field_simp [tn]
+    ring_nf
+  have hs : √(t^4) = t^2 := by
+    rw [show t^4 = (t^2)^2 by ring, Real.sqrt_sq (sq_nonneg t)]
+  rw [poleCore_eq, hparam, positive_scale_cpow (pow_pos ht _), inverse_root_positive (pow_pos ht _), hs]
+  unfold trialFrequency
+  push_cast
+  field_simp [ofReal_ne_zero.mpr ht.ne']
+
+theorem central_integrand_limit (v : ℝ) :
+    Tendsto (fun t : ℝ => normalizedIntegrand t (t^5 * v)) (𝓝[>] 0)
+      (𝓝 ((2 * Real.exp (-3) * Real.exp (-(3*poleConstant/8)*v^2) : ℝ) : ℂ)) := by
+  have htr : Tendsto (fun t : ℝ => t) (𝓝[>] (0 : ℝ)) (𝓝 0) := nhdsWithin_le_nhds
+  have htc : Tendsto (Complex.ofReal : ℝ → ℂ) (𝓝[>] (0 : ℝ)) (𝓝[≠] (0 : ℂ)) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨by simpa [Function.comp_def] using (Complex.continuous_ofReal.tendsto 0).comp htr, ?_⟩
+    filter_upwards [self_mem_nhdsWithin (a := (0:ℝ)) (s := Ioi 0)] with t ht
+    exact ofReal_ne_zero.mpr (ne_of_gt ht)
+  let w (t : ℝ) := circleMap 0 (trialRadius t) (t^5*v)
+  have hpoint : Tendsto w (𝓝[>] (0 : ℝ)) (𝓝 1) := by
+    have hc : Continuous w := by unfold w circleMap trialRadius; fun_prop
+    simpa [w, circleMap, trialRadius, Function.comp_def] using (hc.tendsto 0).comp htr
+  have he : ∀ᶠ t : ℝ in 𝓝[>] (0 : ℝ), 0 < t ∧ t < 1 / 2 := by
+    filter_upwards [self_mem_nhdsWithin (a := (0 : ℝ)) (s := Ioi 0),
+      (eventually_lt_nhds (show (0 : ℝ) < 1/2 by norm_num)).filter_mono nhdsWithin_le_nhds] with t ht ht'
+    exact ⟨ht, ht'⟩
+  have hwithin : Tendsto w (𝓝[>] (0 : ℝ)) (𝓝[puncturedDisk] 1) := by
+    apply tendsto_nhdsWithin_iff.mpr ⟨hpoint, ?_⟩
+    filter_upwards [he] with t ht
+    have hn : ‖w t‖ < 1 := point_in_disk ht.1 ht.2
+    refine ⟨mem_closedBall_zero_iff.mpr hn.le, ?_⟩
+    intro hm
+    rw [Set.mem_singleton_iff.mp hm, norm_one] at hn
+    exact (lt_irrefl _ hn)
+  have expansion := ((central_arc_limit (↑v*I)).comp htc).const_mul (poleConstant : ℂ)
+  have normal := (log_amplitude.comp hwithin).add expansion
+  have target : ((Real.log 2 - 3 : ℝ) : ℂ) + (poleConstant : ℂ) * (3*(↑v*I)^2/8) =
+      ((Real.log 2 - 3 + (-(3*poleConstant/8))*v^2 : ℝ) : ℂ) := by
+    push_cast
+    rw [mul_pow, Complex.I_sq]
+    ring
+  rw [target] at normal
+  have e := (Complex.continuous_exp.tendsto _).comp normal
+  have econst : Real.exp (Real.log 2 - 3 + -(3*poleConstant/8)*v^2) =
+      2 * Real.exp (-3) * Real.exp (-(3*poleConstant/8)*v^2) := by
+    rw [sub_eq_add_neg, Real.exp_add, Real.exp_add, Real.exp_log (by norm_num : (0 : ℝ) < 2)]
+  rw [← Complex.ofReal_exp, econst] at e
+  apply e.congr'
+  filter_upwards [he] with t ht
+  dsimp only [Function.comp_apply]
+  rw [normalizedIntegrand, complex_closed_form (point_in_disk ht.1 ht.2), ← Complex.exp_add]
+  congr 1
+  rw [← phase_expansion ht.1 v]
+  dsimp [w]
+  ring
+
+theorem uniform_integrand_bound : ∃ M : ℝ, ∀ t θ : ℝ, 0 < t → t < 1/2 → |θ| ≤ Real.pi →
+    ‖normalizedIntegrand t θ‖ ≤ M * Real.exp (-poleConstant/144 * min ((θ/t^4)^2) 1 / t^2) := by
+  obtain ⟨B, hB⟩ := bounded_regularized_log
+  refine ⟨Real.exp B, fun t θ ht h1 hθ => ?_⟩
+  let w := circleMap 0 (trialRadius t) θ
+  have hp : ‖w‖ < 1 := point_in_disk ht h1
+  have hm := (re_le_norm _).trans (hB w hp)
+  have hcore := mul_le_mul_of_nonneg_left
+    (inverse_sqrt_angular_bound (trial_radius_bounds ht h1).1 (trial_radius_bounds ht h1).2 hθ) poleConstant_pos.le
+  have hr : 1 - trialRadius t = t^4 := by unfold trialRadius; ring
+  have hs : √(t^4) = t^2 := by rw [show t^4 = (t^2)^2 by ring, Real.sqrt_sq (sq_nonneg t)]
+  rw [hr, hs] at hcore
+  push_cast at hcore
+  change poleConstant * ((1 - w) ^ (-(1/2) : ℂ)).re ≤ _ at hcore
+  rw [normalizedIntegrand, complex_closed_form hp, ← Complex.exp_add, Complex.norm_exp, ← Real.exp_add]
+  apply Real.exp_le_exp.mpr
+  simp only [add_re, sub_re, neg_re, mul_re, ofReal_re, ofReal_im, I_re, I_im, mul_zero,
+    mul_one, zero_mul, sub_zero, zero_sub] at *
+  rw [poleCore_eq] at hm
+  simp only [sub_re, mul_re, ofReal_re, ofReal_im, zero_mul, sub_zero] at hm
+  rw [div_eq_mul_inv _ (t^2), div_eq_mul_inv _ (t^2)]
+  have h := hcore
+  nlinarith only [hm, h]
+
+#print axioms central_integrand_limit
+#print axioms uniform_integrand_bound
+
+end SeparatedRises.Asymptotic
+end
+
+/-! # Gaussian evaluation of the normalized angular integrals -/
+
+noncomputable section
+namespace SeparatedRises.Asymptotic
+
+open Complex Filter MeasureTheory Set
+open scoped Topology Interval
+
+private lemma small_trials : ∀ᶠ t : ℝ in 𝓝[>] (0 : ℝ), 0 < t ∧ t < 1/2 := by
+  filter_upwards [self_mem_nhdsWithin (a := (0:ℝ)) (s := Ioi 0),
+    (eventually_lt_nhds (show (0:ℝ) < 1/2 by norm_num)).filter_mono nhdsWithin_le_nhds] with t ht hh
+  exact ⟨ht, hh⟩
+
+private lemma integrand_cont {t : ℝ} (ht : 0 < t) (hh : t < 1/2) :
+    Continuous (normalizedIntegrand t) := by
+  have r : 0 < trialRadius t := by
+    have h := pow_le_pow_left₀ ht.le hh.le 4
+    dsimp [trialRadius]; linarith
+  have r' : trialRadius t < 1 := by dsimp [trialRadius]; linarith [pow_pos ht 4]
+  unfold normalizedIntegrand
+  apply Continuous.mul _ (by fun_prop)
+  apply continuous_iff_continuousAt.mpr
+  intro θ
+  have hd : circleMap 0 (trialRadius t) θ ∈ Metric.eball (0 : ℂ) 1 := by
+    have hh : ‖circleMap 0 (trialRadius t) θ‖ < 1 := by simpa [norm_circleMap_zero, abs_of_pos r] using r'
+    simpa [← ENNReal.ofReal_one, Metric.eball_ofReal] using hh
+  exact (complex_expansion.analyticOnNhd _ hd).continuousAt.comp (by fun_prop)
+
+private def central (t : ℝ) (v : ℝ) :=
+  (Icc (-(t⁻¹)) (t⁻¹)).indicator (fun x => normalizedIntegrand t (t^5*x)) v
+
+def gaussianAmplitude := 2 * Real.exp (-3) * √(Real.pi / (3*poleConstant/8))
+
+private lemma central_integral : Tendsto (fun t : ℝ => ∫ v : ℝ, central t v) (𝓝[>] 0)
+    (𝓝 (gaussianAmplitude : ℂ)) := by
+  obtain ⟨M, hM⟩ := uniform_integrand_bound
+  let B := max 0 M
+  have B0 : 0 ≤ B := le_max_left _ _
+  let ε := poleConstant/144
+  have εp : 0 < ε := div_pos poleConstant_pos (by norm_num)
+  have g : Integrable (fun v : ℝ => B * Real.exp (-ε*v^2)) := (integrable_exp_neg_mul_sq εp).const_mul B
+  have measurable : ∀ᶠ t : ℝ in 𝓝[>] 0, AEStronglyMeasurable (central t) volume := by
+    filter_upwards [small_trials] with t ht
+    unfold central
+    exact (((integrand_cont ht.1 ht.2).comp (by fun_prop)).aestronglyMeasurable.indicator measurableSet_Icc)
+  have bound : ∀ᶠ t : ℝ in 𝓝[>] 0, ∀ᵐ v : ℝ, ‖central t v‖ ≤ B*Real.exp (-ε*v^2) := by
+    filter_upwards [small_trials] with t ht
+    apply ae_of_all
+    intro v
+    by_cases hv : v ∈ Icc (-(t⁻¹)) (t⁻¹)
+    · have hv' : |v| ≤ t⁻¹ := abs_le.mpr hv
+      have k : |t^5*v| ≤ t^4 := by
+        rw [abs_mul, abs_of_pos (pow_pos ht.1 _)]
+        apply (mul_le_mul_of_nonneg_left hv' (pow_nonneg ht.1.le _)).trans_eq
+        field_simp [ht.1.ne']
+      have tk : t^4 ≤ Real.pi := by
+        have ht' := pow_le_pow_left₀ ht.1.le ht.2.le 4
+        linarith [Real.two_le_pi]
+      have k' : (t*v)^2 ≤ 1 := by
+        have h := mul_le_mul_of_nonneg_left hv' ht.1.le
+        rw [mul_inv_cancel₀ ht.1.ne'] at h
+        rw [← abs_of_pos ht.1, ← abs_mul] at h
+        simpa using (pow_le_pow_left₀ (abs_nonneg (t*v)) h 2)
+      have u := hM t (t^5*v) ht.1 ht.2 (k.trans tk)
+      have e : t^5 * v / t^4 = t*v := by field_simp [ht.1.ne']
+      rw [e, min_eq_left k'] at u
+      have e' : -poleConstant/144 * (t*v)^2 / t^2 = -ε*v^2 := by
+        dsimp [ε]; field_simp [ht.1.ne']
+      rw [e'] at u
+      rw [central, indicator_of_mem hv]
+      exact u.trans (mul_le_mul_of_nonneg_right (le_max_right _ _) (Real.exp_pos _).le)
+    · rw [central, indicator_of_notMem hv, norm_zero]
+      positivity
+  have point (v : ℝ) : Tendsto (fun t => central t v) (𝓝[>] 0)
+      (𝓝 ((2 * Real.exp (-3) * Real.exp (-(3*poleConstant/8)*v^2) : ℝ) : ℂ)) := by
+    apply (central_integrand_limit v).congr'
+    have h : ∀ᶠ t : ℝ in 𝓝[>] (0:ℝ), |v| < t⁻¹ := tendsto_inv_nhdsGT_zero.eventually_gt_atTop _
+    filter_upwards [h] with t ht
+    have hv : v ∈ Icc (-(t⁻¹)) (t⁻¹) := abs_le.mp ht.le
+    rw [central, indicator_of_mem hv]
+  have h := tendsto_integral_filter_of_dominated_convergence _ measurable bound g (ae_of_all _ point)
+  rw [integral_complex_ofReal, integral_const_mul, integral_gaussian] at h
+  exact h
+
+private lemma central_rescale {t : ℝ} (ht : 0 < t) :
+    (∫ v, central t v) = ((t^5 : ℝ) : ℂ)⁻¹ * ∫ θ in -(t^4)..t^4, normalizedIntegrand t θ := by
+  unfold central
+  rw [integral_indicator measurableSet_Icc, integral_Icc_eq_integral_Ioc,
+    ← intervalIntegral.integral_of_le (show -(t⁻¹) ≤ t⁻¹ by linarith [inv_nonneg.mpr ht.le]),
+    intervalIntegral.integral_comp_mul_left _ (pow_ne_zero _ ht.ne')]
+  have h : t^5 * t⁻¹ = t^4 := by field_simp [ht.ne']
+  rw [mul_neg, h, Complex.real_smul, Complex.ofReal_inv]
+
+private lemma tail_estimate {t : ℝ} (ht : 0 < t) (h1 : t < 1/2)
+    {M : ℝ} (hM : ∀ t θ : ℝ, 0 < t → t < 1/2 → |θ| ≤ Real.pi →
+    ‖normalizedIntegrand t θ‖ ≤ M * Real.exp (-poleConstant/144 * min ((θ/t^4)^2) 1 / t^2)) :
+    ‖(∫ θ in -Real.pi..Real.pi, normalizedIntegrand t θ) -
+        (∫ θ in -(t^4)..t^4, normalizedIntegrand t θ)‖ ≤
+      2 * Real.pi * (max 0 M * Real.exp (-poleConstant/144 / t^2)) := by
+  let f := normalizedIntegrand t
+  have int (a b : ℝ) : IntervalIntegrable f volume a b := (integrand_cont ht h1).intervalIntegrable _ _
+  have hπ : t^4 ≤ Real.pi := by
+    have h := pow_le_pow_left₀ ht.le h1.le 4
+    linarith [Real.two_le_pi]
+  let D := max 0 M * Real.exp (-poleConstant/144 / t^2)
+  have D0 : 0 ≤ D := mul_nonneg (le_max_left _ _) (Real.exp_pos _).le
+  have hbound (x : ℝ) (hx : |x| ≤ Real.pi) (hx' : t^4 ≤ |x|) : ‖f x‖ ≤ D := by
+    have hp := div_le_div_of_nonneg_right hx' (pow_nonneg ht.le 4)
+    rw [div_self (pow_ne_zero _ ht.ne'), ← abs_of_pos (pow_pos ht _), ← abs_div] at hp
+    have q : 1 ≤ (x/t^4)^2 := by nlinarith [sq_abs (x/t^4)]
+    have hh := hM t x ht h1 hx
+    rw [min_eq_right q, mul_one] at hh
+    exact hh.trans (mul_le_mul_of_nonneg_right (le_max_right _ _) (Real.exp_pos _).le)
+  have l := intervalIntegral.norm_integral_le_of_norm_le_const (f := f) (a := -Real.pi) (b := -(t^4)) (C := D)
+    (fun x hx => by
+      rw [uIoc_of_le (by linarith)] at hx
+      exact hbound x (abs_le.mpr ⟨hx.1.le, by linarith [hx.2, Real.pi_pos, pow_pos ht 4]⟩)
+        (by rw [abs_of_nonpos (by linarith [hx.2, pow_pos ht 4])]; linarith [hx.2]))
+  have r := intervalIntegral.norm_integral_le_of_norm_le_const (f := f) (a := t^4) (b := Real.pi) (C := D)
+    (fun x hx => by
+      rw [uIoc_of_le hπ] at hx
+      exact hbound x (abs_le.mpr ⟨by linarith [hx.1, Real.pi_pos, pow_pos ht 4], hx.2⟩)
+        (by rw [abs_of_pos (by linarith [hx.1, pow_pos ht 4])]; exact hx.1.le))
+  have split := intervalIntegral.integral_add_adjacent_intervals
+    (int (-Real.pi) (-(t^4))) ((int (-(t^4)) (t^4)).trans (int (t^4) Real.pi))
+  rw [← intervalIntegral.integral_add_adjacent_intervals (int (-(t^4)) (t^4)) (int (t^4) Real.pi)] at split
+  change ‖(∫ θ in -Real.pi..Real.pi, f θ) - (∫ θ in -(t^4)..t^4, f θ)‖ ≤ 2*Real.pi*D
+  rw [← split, show ∀ a b c : ℂ, a + (b + c) - b = a + c by intros; ring]
+  apply (norm_add_le _ _).trans
+  rw [abs_of_nonneg (by linarith : 0 ≤ -(t^4) - -Real.pi)] at l
+  rw [abs_of_nonneg (sub_nonneg.mpr hπ)] at r
+  nlinarith [mul_nonneg (pow_nonneg ht.le 4) D0]
+
+theorem gaussian_angular_limit :
+    Tendsto (fun t : ℝ => ((t^5 : ℝ) : ℂ)⁻¹ * ∫ θ in -Real.pi..Real.pi, normalizedIntegrand t θ)
+      (𝓝[>] 0) (𝓝 (gaussianAmplitude : ℂ)) := by
+  obtain ⟨M, hM⟩ := uniform_integrand_bound
+  let ε := poleConstant/144
+  have εp : 0 < ε := div_pos poleConstant_pos (by norm_num)
+  have hInv := (tendsto_pow_atTop (by decide : 2 ≠ 0)).comp (tendsto_inv_nhdsGT_zero (𝕜 := ℝ))
+  have hsmall : Tendsto (fun t : ℝ => (2*Real.pi*max 0 M) * ((t⁻¹)^2)^3 *
+      Real.exp (-ε*(t⁻¹)^2)) (𝓝[>] 0) (𝓝 0) := by
+    have h := (tendsto_rpow_mul_exp_neg_mul_atTop_nhds_zero (3:ℝ) ε εp).comp hInv
+    simpa [Function.comp_def, Real.rpow_natCast, mul_assoc] using h.const_mul (2*Real.pi*max 0 M)
+  let err (t : ℝ) := ((t^5 : ℝ) : ℂ)⁻¹ *
+    ((∫ θ in -Real.pi..Real.pi, normalizedIntegrand t θ) -
+      ∫ θ in -(t^4)..t^4, normalizedIntegrand t θ)
+  have herror : Tendsto err (𝓝[>] 0) (𝓝 0) := by
+    apply tendsto_zero_iff_norm_tendsto_zero.mpr
+    apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hsmall
+    · exact Eventually.of_forall (fun _ => norm_nonneg _)
+    · filter_upwards [small_trials] with t ht
+      have bound := tail_estimate ht.1 ht.2 hM
+      dsimp only [err]
+      rw [norm_mul, norm_inv, norm_real, Real.norm_of_nonneg (pow_nonneg ht.1.le _)]
+      have k : (t^5)⁻¹ ≤ ((t⁻¹)^2)^3 := by
+        have hi : 1 ≤ t⁻¹ := by rw [← one_div, le_div_iff₀ ht.1]; linarith [ht.2]
+        calc
+          (t^5)⁻¹ = (t⁻¹)^5 := (inv_pow _ _).symm
+          _ ≤ (t⁻¹)^6 := pow_le_pow_right₀ hi (by decide)
+          _ = ((t⁻¹)^2)^3 := (pow_mul _ 2 3)
+      refine (mul_le_mul (le_refl _) bound (norm_nonneg _) (inv_nonneg.mpr (pow_nonneg ht.1.le _))).trans ?_
+      have e : -poleConstant/144 / t^2 = -ε*(t⁻¹)^2 := by dsimp [ε]; rw [inv_pow, div_eq_mul_inv]; ring
+      rw [e]
+      have hh := mul_le_mul_of_nonneg_right k (show 0 ≤ 2*Real.pi*(max 0 M * Real.exp (-ε*(t⁻¹)^2)) by positivity)
+      convert hh using 1 <;> ring
+  have lim := central_integral.add herror
+  rw [add_zero] at lim
+  apply lim.congr'
+  filter_upwards [small_trials] with t ht
+  dsimp only [err]
+  rw [central_rescale ht.1]
+  ring
+
+#print axioms gaussian_angular_limit
+
+end SeparatedRises.Asymptotic
+end
+
+/-! # Bevan–Cheon–Kitaev Conjecture 14 for the actual permutation counts
+
+Hrishikesh Huilgolkar. The Gaussian limit yields the full coefficient
+equivalent, including the polynomial factor and multiplicative constant.
+-/
+
+noncomputable section
+namespace SeparatedRises.Asymptotic
+
+open Filter Real
+open SeparatedRises.Analytic
+open scoped Topology NNReal Interval
+
+private def saddleTime (n : ℕ) := √(√(saddleGap n))
+
+private lemma saddleTime_pos {n : ℕ} (hn : 0 < n) : 0 < saddleTime n :=
+  sqrt_pos.mpr (sqrt_pos.mpr (div_pos Kpos (sq_pos_of_pos (cube_pos hn))))
+
+private lemma time_tends : Tendsto saddleTime atTop (𝓝[>] (0 : ℝ)) := by
+  apply tendsto_nhdsWithin_iff.mpr
+  refine ⟨?_, ?_⟩
+  · have h := continuous_sqrt.tendsto (0 : ℝ)
+    have h' : Tendsto (fun x => √x) (𝓝 0) (𝓝 0) := by simpa only [sqrt_zero] using h
+    exact h'.comp (h'.comp saddleGap_tendsto)
+  · filter_upwards [eventually_gt_atTop 0] with n hn
+    exact saddleTime_pos hn
+
+private lemma time_sq {n : ℕ} (hn : 0 < n) :
+    (saddleTime n)^2 = √saddleConstant / cubeScale n := by
+  unfold saddleTime saddleGap
+  rw [sq_sqrt (sqrt_nonneg _), sqrt_div Kpos.le, sqrt_sq (cube_nonneg _)]
+
+private lemma time_four {n : ℕ} (hn : 0 < n) : (saddleTime n)^4 = saddleGap n := by
+  rw [show (4:ℕ) = 2*2 by decide, pow_mul, time_sq hn, div_pow, sq_sqrt Kpos.le, saddleGap]
+
+private lemma poleConstant_eq : poleConstant = 2*saddleConstant*√saddleConstant := K_eq.symm
+
+private lemma saddle_frequency {n : ℕ} (hn : 0 < n) : trialFrequency (saddleTime n) = n := by
+  have h := cube_cube n
+  unfold trialFrequency
+  rw [show (6:ℕ)=4+2 by decide, pow_add, time_four hn, time_sq hn, saddleGap, poleConstant_eq]
+  field_simp [Kpos.ne', (cube_pos hn).ne', (sqrt_pos.mpr Kpos).ne']
+  nlinarith
+
+private lemma saddle_exponent {n : ℕ} (hn : 0 < n) :
+    poleConstant / (saddleTime n)^2 = 2*saddleConstant*cubeScale n := by
+  rw [time_sq hn, poleConstant_eq]
+  field_simp [(cube_pos hn).ne', (sqrt_pos.mpr Kpos).ne']
+
+private lemma saddle_jacobian {n : ℕ} (hn : 0 < n) :
+    (saddleTime n)^5 * ((cubeScale n)^2 * √(cubeScale n)) = saddleConstant * √(√saddleConstant) := by
+  have h : saddleTime n * √(cubeScale n) = √(√saddleConstant) := by
+    have e : (saddleTime n * √(cubeScale n))^2 = (√(√saddleConstant))^2 := by
+      rw [mul_pow, time_sq hn, sq_sqrt (cube_nonneg n), sq_sqrt (sqrt_nonneg _),
+        div_mul_cancel₀ _ (cube_pos hn).ne']
+    exact (pow_left_inj₀ (mul_nonneg (saddleTime_pos hn).le (sqrt_nonneg _))
+      (sqrt_nonneg _) (by decide : (2:ℕ) ≠ 0)).mp e
+  rw [pow_succ, time_four hn, saddleGap]
+  calc
+    _ = saddleConstant * (saddleTime n * √(cubeScale n)) := by
+      field_simp [(cube_pos hn).ne']
+    _ = _ := by rw [h]
+
+private lemma gaussian_coefficient :
+    saddleConstant * √(√saddleConstant) / (2*π) * gaussianAmplitude = coefficientEquivalentConstant := by
+  have P := pi_pos
+  have K := Kpos
+  have S := sqrt_pos.mpr Kpos
+  unfold gaussianAmplitude coefficientEquivalentConstant
+  apply (pow_left_inj₀ (by positivity) (by positivity) (by decide : (2:ℕ) ≠ 0)).mp
+  have hs := sq_sqrt (show 0 ≤ π / (3*poleConstant/8) by have ap := poleConstant_pos; positivity)
+  simp only [mul_pow, div_pow, sq_sqrt (sqrt_nonneg _), hs, sq_sqrt Kpos.le,
+    sq_sqrt (show 0 ≤ 3*π by positivity)]
+  rw [poleConstant_eq]
+  field_simp [P.ne', Kpos.ne', S.ne']
+  ring
+
+private lemma scaled_coefficient_asymptotic :
+    Tendsto (fun n : ℕ => (saddleRadius n)^n * weight n *
+      ((cubeScale n)^2 * √(cubeScale n)) / exp (2 * saddleConstant * cubeScale n))
+      atTop (𝓝 coefficientEquivalentConstant) := by
+  have h := gaussian_angular_limit.comp time_tends
+  have hh := (Complex.continuous_re.tendsto _).comp h
+  have hhh := hh.const_mul (saddleConstant * √(√saddleConstant) / (2*π))
+  simp only [Complex.ofReal_re, gaussian_coefficient] at hhh
+  apply hhh.congr'
+  filter_upwards [eventually_gt_atTop (0 : ℕ), saddleRadius_eventually] with n hn hr
+  let r : ℝ≥0 := ⟨saddleRadius n, hr.1.le⟩
+  have hnz : 0 < r := hr.1
+  have hlt : r < 1 := hr.2
+  have he := weight_angular hnz hlt n
+  change ((saddleRadius n : ℝ) : ℂ)^n * (weight n : ℂ) = _ at he
+  have eq : (∫ θ in -π..π, normalizedIntegrand (saddleTime n) θ) =
+      ((exp (-(2 * saddleConstant * cubeScale n)) : ℝ) : ℂ) *
+        ((2 * π : ℂ) * (((saddleRadius n : ℝ) : ℂ)^n * (weight n : ℂ))) := by
+    have hf : trialRadius (saddleTime n) = saddleRadius n := by unfold trialRadius saddleRadius; rw [time_four hn]
+    have hr0 : (r : ℝ) = saddleRadius n := rfl
+    rw [hr0] at he
+    have fun_eq (θ : ℝ) : normalizedIntegrand (saddleTime n) θ =
+        ((exp (-(2 * saddleConstant * cubeScale n)) : ℝ) : ℂ) *
+          (Complex.exp (-(n : ℂ) * (θ * Complex.I)) * complexGenerating (circleMap 0 (saddleRadius n) θ)) := by
+      rw [normalizedIntegrand, hf, saddle_frequency hn, saddle_exponent hn]
+      rw [show -(↑(2*saddleConstant*cubeScale n) : ℂ) - ↑(n : ℝ)*((θ : ℂ)*Complex.I) =
+        (↑(-(2*saddleConstant*cubeScale n)) : ℂ) + -(n : ℂ)*((θ : ℂ)*Complex.I) by push_cast; ring,
+        Complex.exp_add, ← Complex.ofReal_exp]
+      ring
+    simp_rw [fun_eq, intervalIntegral.integral_const_mul]
+    congr 1
+    symm
+    rw [he, mul_inv_cancel_left₀ (by exact_mod_cast (show 2*π ≠ 0 by positivity))]
+  dsimp only [Function.comp_apply]
+  rw [eq]
+  have e_cast : ((↑((saddleTime n)^5) : ℂ)⁻¹ *
+      (↑(exp (-(2*saddleConstant*cubeScale n))) * (2 * ↑π * (↑(saddleRadius n)^n * ↑(weight n))))) =
+      (↑(((saddleTime n)^5)⁻¹ *
+        (exp (-(2*saddleConstant*cubeScale n)) * (2 * π * ((saddleRadius n)^n * weight n)))) : ℂ) := by
+    push_cast
+    ring
+  rw [e_cast, Complex.ofReal_re, exp_neg, ← saddle_jacobian hn]
+  have ht : saddleTime n ≠ 0 := (saddleTime_pos hn).ne'
+  field_simp [ht, pi_ne_zero]
+
+/-- Full multiplicative asymptotic for the actual avoiders, after division
+by `n!` and normalization by the exponential rate. -/
+theorem coefficient_equivalent :
+    Tendsto (fun n : ℕ => weight n / coefficientEquivalentScale n)
+      atTop (𝓝 coefficientEquivalentConstant) :=
+  equivalent_of_angular_limit scaled_coefficient_asymptotic
+
+private lemma power_scale (n : ℕ) : (cubeScale n)^2 * √(cubeScale n) = (n : ℝ)^(5/6 : ℝ) := by
+  rw [cubeScale, ← rpow_natCast, sqrt_eq_rpow,
+    ← rpow_mul (Nat.cast_nonneg n), ← rpow_mul (Nat.cast_nonneg n), ← rpow_add' (Nat.cast_nonneg n)]
+  · norm_num
+  · norm_num
+
+/-- Bevan–Cheon–Kitaev Conjecture 14, expressed as a ratio tending to one.
+Here `probability n` is the cardinality of the actual avoidance class divided
+by `n!` and `radius = log 4`. -/
+theorem bevan_cheon_kitaev_conjecture_14 :
+    Tendsto (fun n : ℕ => probability n /
+      (coefficientEquivalentConstant * (n : ℝ)^(-(5/6) : ℝ) * (radius⁻¹)^n *
+        exp (3*saddleConstant*cubeScale n))) atTop (𝓝 1) := by
+  have hp : 0 < coefficientEquivalentConstant := by
+    unfold coefficientEquivalentConstant
+    have hk := Kpos
+    positivity
+  have h := coefficient_equivalent.div_const coefficientEquivalentConstant
+  rw [div_self hp.ne'] at h
+  apply h.congr'
+  filter_upwards [eventually_gt_atTop (0 : ℕ)] with n hn
+  rw [coefficientEquivalentScale, power_scale, rpow_neg (Nat.cast_nonneg n), weight, inv_pow]
+  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
+  field_simp [Rpos.ne', hp.ne', (rpow_pos_of_pos hn' (5/6 : ℝ)).ne']
+
+#print axioms coefficient_equivalent
+#print axioms bevan_cheon_kitaev_conjecture_14
+
 end SeparatedRises.Asymptotic
 end

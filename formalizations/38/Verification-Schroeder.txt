@@ -1,0 +1,37 @@
+Lean toolchain: leanprover/lean4:v4.33.1
+Mathlib: 0df444a360eaa60ab8c11dca51a86af692955474
+Check-Schroeder.ps1 exited 0.
+SchroederChildren.lean   SHA256 2c703ae084498deabcd91d529e07ff43e3bf759247b7853b8dc0850d9d15a6a1
+SeparableSource.lean    SHA256 38963b8ea70000e49b76d720d8ab004ec0ccd49b6849a0988c966e1ce73cc9bb
+
+'SeparableSource.SchroederChildren.fuse_childrenFor' depends on axioms: [propext]
+'SeparableSource.SchroederChildren.childrenFor_size' depends on axioms: [propext]
+'SeparableSource.SchroederChildren.childrenFor_root_arity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.childrenFor_alternate' depends on axioms: [propext, Quot.sound]
+'SeparableSource.SchroederChildren.fuseRight_properties' depends on axioms: [propext, Quot.sound]
+'SeparableSource.SchroederChildren.nodeEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.nodeEquiv_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.NodeData.child_size_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.RootRecord.fill_children' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.RootRecord.fill_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.RootRecord.side_child_smaller' depends on axioms: [propext, Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.fill_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.fill_injective' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.followsLargest_of_sideSize_lt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.completion_count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.completion_count_perm' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.completed_permutation_count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.RootRecord.fill_miss_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.missesChildren_direct_iff' depends on axioms: [propext, Quot.sound]
+'SeparableSource.SchroederChildren.missesChildren_at_mark' depends on axioms: [propext, Quot.sound]
+
