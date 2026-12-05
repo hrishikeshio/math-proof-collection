@@ -1,0 +1,12 @@
+name = "tableau_coloring"
+version = "1.0.0"
+defaultTargets = ["TableauColoring"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "TableauColoring"
+roots = ["Spiral", "ColoringSemantics", "TableauColoring", "ColorNames", "SparseTransfer", "SourceExample", "OutputPermutation", "TableauInput"]
