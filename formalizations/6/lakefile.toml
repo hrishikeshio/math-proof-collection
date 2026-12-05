@@ -9,4 +9,4 @@ rev = "v4.33.1"
 
 [[lean_lib]]
 name = "CyclicEndpoints"
-roots = ["CyclicEndpoints", "RenewalBounds", "EndpointGrowth", "CollarSplice", "CollarLanguage", "SolidCollars", "RiseCodes", "FoldReduction", "PortContraction", "MatchingEndpoints", "BlockReversal", "FoldParity", "TernaryCollars", "FoldedSegment", "SegmentPorts", "FoldWindow", "SegmentLetter"]
+roots = ["CyclicEndpoints", "RenewalBounds", "EndpointGrowth", "CollarSplice", "CollarLanguage", "SolidCollars", "RiseCodes", "FoldReduction", "PortContraction", "MatchingEndpoints", "BlockReversal", "FoldParity", "TernaryCollars", "FoldedSegment", "SegmentPorts", "FoldWindow", "SegmentLetter", "DoubledWords", "DoubleReturns", "ShiftedDiagram", "CutBlocks", "FiniteMaskBridge", "BitBlockReversal", "MaskCertificate", "MaskEntriesSmall", "MaskEntriesMedium", "MaskEntryEleven", "MaskEntryTwelve", "CertifiedPrefix", "FoldRecovery"]
