@@ -34,6 +34,8 @@ Lean checks the normalization of the record distribution, the bound on the proba
 
 It suffices to establish the inequality with $C=0$ outside a finite set. Each remaining displacement can be reached by a concrete side branch, which allows a constant to handle the finite set. Lean also checks the sharp leading coefficient of the shift probability and the exact formula relating a branch hit to the killing probability $1-a(x)$. [Finite set](SchroederBarrierCore.lean) · [Shift tail](SchroederSkewLaw.lean) · [Killing probability](SchroederKillingFromOccupation.lean) · [Verification](Verification-Sharp.txt)
 
+For the specific choice $\beta=1.01$, Lean bounds the increase in $f$ caused by an actual skew step. If $b=\lim_{k\to\infty}k^{3/2}\Pr(J=k)$, it is sufficient to prove $\sqrt{|x|}\log(2+|x|)(1-a(x))\ge 8.2b$ at all sufficiently large displacements. Lean also proves that four precise estimates for the unscaled number of points on a diagonal would imply this bound. The four estimates are hypotheses of that theorem. [Paired drift and sufficient lower bound](SchroederOccupationCriterion.lean) · [Four-moment criterion](SchroederMomentScaling.lean) · [Drift verification](Verification-Drift.txt) · [Moment verification](Verification-MomentCriterion.txt)
+
 The [analytical audit](Analytic-audit.md) derives the required constants from Davis’s renewal identities on paper. It also gives a shorter proof of the upper bound on the number of occupied diagonals. The audit identifies which Green-function and Fourier estimates still need a formal proof for these permutations.
 
 ## Reproduce the checks
@@ -50,7 +52,9 @@ lake env sh -eu -c '
     SeparableDriftIntegral SchroederDisplacementLaw SchroederUpperSurvival \
     SchroederPrefixLaw SchroederPrefixFourier SchroederThreeHalves \
     SchroederBarrierEndpoint SchroederCowanBarrier SchroederOccupationMoments SchroederConcaveDrift \
-    SchroederTail SchroederSkewTail SchroederSkewLaw SchroederBarrierCore SchroederKillingFromOccupation
+    SchroederTail SchroederSkewTail SchroederSkewLaw SchroederBarrierCore SchroederKillingFromOccupation \
+    SchroederDriftTail SchroederPairedDrift SchroederDriftCoefficient SchroederAveragePair \
+    SchroederOccupationCriterion SchroederFourMomentCriterion SchroederMomentScaling
   do
     lean -DwarningAsError=true -o "$module.olean" "$module.lean"
   done

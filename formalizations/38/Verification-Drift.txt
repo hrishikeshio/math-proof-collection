@@ -1,0 +1,22 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+0df444a360eaa60ab8c11dca51a86af692955474
+53ee273c8dc8b45e6381497e71f5b4ba16839587524fb0070b58b4c331041402  SchroederDriftTail.lean
+'SchroederConcaveDrift.power_tail_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederConcaveDrift.finite_log_drift_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+771d55315dd963581baf41302bda22058cb81fe50f625cdd143b106e417f6275  SchroederPairedDrift.lean
+'SchroederConcaveDrift.tsum_pairTerm_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+7221bdd8e73258dc1ee7a532800f8c767a070e6c67590a291020fc56dd6bbbf3  SchroederDriftCoefficient.lean
+'SchroederConcaveDrift.eventually_drift_coefficient' depends on axioms: [propext, Classical.choice, Quot.sound]
+808df393b63dfdb6ded234859b0098887155a2b6d7aed63b4a3c85879d73d3da  SchroederAveragePair.lean
+'SeparableSource.SchroederChildren.skewAverage_eq_tsum_offset' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.pairedLogTerm_summable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.skewAverage_log_drift_eq_paired_int' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+6144733aea3d9f13ef18e94a660f03f7b93237a366d5442702c36c5e7faeb317  SchroederOccupationCriterion.lean
+'SeparableSource.SchroederChildren.actual_drift_eventual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.excludes_cowan_of_killing_lower' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
