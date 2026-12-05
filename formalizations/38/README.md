@@ -1,0 +1,44 @@
+# Item 38. Cowan’s separable derangement conjectures
+
+Hrishikesh Huilgolkar prepared this Lean formalization with AI assistance.
+
+Write \(s_n=|\operatorname{Av}_n(2413,3142)|\), \(d_n\) for the number of derangements in that class, and \(q_n=d_n/s_n\). The target in the [manuscript](../../derangement-proportions/separable-derangement-constant.md) is \((\log n)^2q_n\to F(0)(1+1/a(0))/2>0\), with \(F\) a normalized positive harmonic function for the killed integer walk. The proposed \(1/\log n\) scale and constant \(1/[\pi(3\sqrt2-4)]\) are Cowan’s Conjectures 11–12. Davis established the zero limit, excluded fixed power laws, and gave bounds between inverse powers of the logarithm. [Cowan](https://doi.org/10.5281/zenodo.22044502) · [Davis, limit and supporting proofs](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/) · [Davis, logarithmic bounds](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/logarithmic-bounds/)
+
+## Lean scope
+
+- [SeparableSource.lean](SeparableSource.lean) defines the actual permutation counts. It proves the exhaustive and exclusive direct-or-skew root classification, the unique standardized split at each specified cut, and a bijection with the least-cut binary expressions. The bijection gives exact counts with or without a specified displacement, using the shift identities for direct and skew sums. The file also proves the equal sign weights and derives the main-diagonal limit and both negative answers from the two actual signed limits.
+- [SeparableHarmonic.lean](SeparableHarmonic.lean) proves existence and uniqueness for an abstract kernel with the required comparison functions and summability.
+- [SeparableSurvival.lean](SeparableSurvival.lean) converts weighted endpoint concentration and a conserved harmonic moment into the corresponding survival limit.
+- [SeparableTransfer.lean](SeparableTransfer.lean) bounds the probability transfer on good records by the absolute early error plus the conditional late error times the early surviving mass. A second bound controls residual hits from joint atom bounds and the expected range at each remaining size.
+
+The unconditional square-log theorem for the actual counts remains open in Lean. The next combinatorial step groups each maximal same-sign right branch of the unique binary expression into one node of the alternating signed Schröder tree. This representation is used to count finite records on the largest-child spine and identify their direct-side avoidance events. The remaining analytic steps include the critical occupation asymptotic that gives the logarithmic barriers for the concrete kernel, the endpoint concentration of the resulting walk, and the expected range at each finite size and root sign. The manuscript derives these inputs from the positive renewal equations and the cited critical occupation bounds.
+
+## Reproduce the checks
+
+Use Lean `leanprover/lean4:v4.33.1` with mathlib at `0df444a360eaa60ab8c11dca51a86af692955474`. The files import only `Mathlib`, so each can be checked independently with `lake env lean path/to/FILE.lean` from a project at that revision. Each file ends with `#print axioms` for its main results. The recorded checks give the file hashes and the exact axiom reports. [Verification](Verification.txt)
+
+From the Left to Solve Windows workspace these commands use the installed pinned toolchain and the shared research CPU limit.
+
+```powershell
+. ./Limit-ResearchCpu.ps1
+./formal-submissions/Check-Manuscript.ps1 .publication-work/proof-collection-2026-12-05/formalizations/38/SeparableSource.lean
+./formal-submissions/Check-Manuscript.ps1 .publication-work/proof-collection-2026-12-05/formalizations/38/SeparableHarmonic.lean
+./formal-submissions/Check-Manuscript.ps1 .publication-work/proof-collection-2026-12-05/formalizations/38/SeparableSurvival.lean
+./formal-submissions/Check-Manuscript.ps1 .publication-work/proof-collection-2026-12-05/formalizations/38/SeparableTransfer.lean
+```
+
+## Size of the transfer error in the manuscript
+
+The two-stage estimate in the [manuscript](../../derangement-proportions/separable-derangement-constant.md) gives an explicit error rate for the main diagonal. Set \(H_0=\lfloor n^{1/4}\rfloor\), \(H=\lfloor\sqrt n/\log^{1/8}n\rfloor\), and \(u=n/\log^{1/8}n\). Discard early records of total side size above \(n^{3/4}\). Their probability is \(O(n^{-1/8})\) under the infinite law, and the ratio of the finite and infinite masses of each remaining record is \(1+O(n^{-1/4})\). Summing that ratio also bounds the discarded finite mass by \(O(n^{-1/8})\).
+
+Given a retained early record of side size \(l\le n^{3/4}\), the remaining finite tree is uniform at size \(m=n-l\) with its specified root sign. Discard late records with new side size exceeding \(u\). The infinite probability of that event is \(O(H/\sqrt u)=O(\log^{-1/16}n)\). The probability ratio on the retained late records is \(1+O(u/n)\), uniformly in the early record, so the discarded finite mass and the difference in the continuation probabilities are both \(O(\log^{-1/16}n)\). On these records the side size at all levels together is \(o(n)\). At each skew level the displacement of a side leaf has magnitude at least \(n-4(l+u)\), since the continuing child accounts for at least \(n-l-u\) leaves and bounds the skew shift from below up to the other side sizes, ancestor shifts, and the internal displacement. Hence no skew-side leaf can contribute a main-diagonal hit.
+
+For each retained early record the joint atom for late side size and shift is at most \(O(H^{-4})\), and the finite-to-infinite ratio is bounded by two for large \(n\). At a specified late side size \(\ell\le u\), summing the residual hitting probability over all shifts gives its expected range at size \(m-\ell\). The uniform \(O(n/\log n)\) range bound therefore gives a conditional residual error at most \(O(H^{-4}n^2/\log n)=O(\log^{-1/2}n)\). Both conditional errors matter only on early records with no direct-side hit. The barrier gives those records mass \(O(1/\log^2 n)\) for either root sign. The resulting absolute difference between the finite avoidance probability and the infinite-spine survival probability at depth \(2H\) is \(O(n^{-1/8}+\log^{-33/16}n)=o(1/\log^2 n)\). The harmonic endpoint argument controls the infinite-spine survival probability at this same scale.
+
+## What would certify a numerical constant
+
+Cowan’s proposed numerical value is for \(\lim_n (\log n)q_n\). The manuscript’s square-log theorem would make that limit zero. Its own positive constant \(A\) is at scale \((\log n)^{-2}\) and is specified by the harmonic boundary problem.
+
+For a numerical certificate for \(A\), fix \(M\) and let \(F_M\) solve the finite Dirichlet problem on \((-M,M)\) with exterior values \(L(x)^2\), where \(L(x)=\log(2+|x|)\). An effective relative barrier bound \(|F(x)/L(x)^2-1|\le\epsilon_M\) for \(|x|\ge M\) implies \((1-\epsilon_M)F_M(0)\le F(0)\le(1+\epsilon_M)F_M(0)\) by comparison. The manuscript’s barriers give a convergent choice \(\epsilon_M=O(\log L(M)/L(M))\). Numerical enclosures require explicit constants in that bound.
+
+At each fixed displacement, a cutoff on the size of the Boltzmann side tree bounds the error in its occupation probability by the omitted Boltzmann mass. That mass equals one minus the exact partial mass from the Schröder series at \(R\). The same enclosures then give \(a(x)\), including \(a(0)\). The coefficients of \((1-Q)^{-1}\) determine the transition kernel, with power-law coefficient bounds controlling its omitted tail even against the exterior log-square boundary values. Enclosing the resulting finite linear system is valid because its nonnegative interior transition matrix has maximum row sum below one. These ingredients would give error bounds for \(A=F(0)(1+1/a(0))/2\).
