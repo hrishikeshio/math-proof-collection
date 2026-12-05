@@ -1,0 +1,13 @@
+name = "slicing_the_rectangle"
+version = "1.0.0"
+defaultTargets = ["SlicingTheRectangle"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "SlicingTheRectangle"
+roots = ["BounceGrid", "FlattenHeight", "DiamondBounds", "BouncingCurves", "CellTopology", "CellAreas", "ComponentCount", "BoundaryArea", "Coordinates", "SlicingTheRectangle"]
+
