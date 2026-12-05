@@ -1,0 +1,12 @@
+name = "delayed_urn"
+version = "1.0.0"
+defaultTargets = ["DelayedUrn"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "DelayedUrn"
+roots = ["UrnKernel", "GammaBounds", "BetaMoments", "BetaComparison", "Variance", "Approximation", "FiniteUrn", "ErrorIntegral", "TestFunctions", "LimitingLaw", "UrnMeasure"]
