@@ -1,0 +1,22 @@
+Command from the workspace root
+
+  . .\Limit-ResearchCpu.ps1
+  .\formal-submissions\item-38\Check-SchroederInterior.ps1
+
+Result
+
+  Exit code 0 with warnings treated as errors.
+  Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+  mathlib 0df444a360eaa60ab8c11dca51a86af692955474
+
+SHA-256
+
+  38963b8ea70000e49b76d720d8ab004ec0ccd49b6849a0988c966e1ce73cc9bb  SeparableSource.lean
+  2c703ae084498deabcd91d529e07ff43e3bf759247b7853b8dc0850d9d15a6a1  SchroederChildren.lean
+  69605cbabc2320760ea2a7c5ffab681d3dcb81c11bf1a5c405cdf7c5e1798893  SchroederInterior.lean
+  d587c15665afae2faba409ef93e382ea40b1f5e162166b0ff50a8e017f006013  Check-SchroederInterior.ps1
+
+Lean axiom reports
+
+  'SeparableSource.SchroederChildren.RootRecord.fill_miss_iff_of_interior' depends on axioms: [propext, Classical.choice, Quot.sound]
+  'SeparableSource.SchroederChildren.SpineRecord.fill_miss_iff_of_interior' depends on axioms: [propext, Classical.choice, Quot.sound]

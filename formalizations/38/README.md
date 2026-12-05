@@ -12,12 +12,24 @@ Write \(s_n=|\operatorname{Av}_n(2413,3142)|\), \(d_n\) for the number of derang
 - [SeparableTransfer.lean](SeparableTransfer.lean) bounds the probability transfer on good records by the absolute early error plus the conditional late error times the early surviving mass. A second bound controls residual hits from joint atom bounds and the expected range at each remaining size.
 
 - [SchroederChildren.lean](SchroederChildren.lean) constructs the alternating Schröder tree, counts the ways to complete a finite record by a permutation of the required size, and tracks displacement at every recorded node. Cinna Davis previously formalized finite record counts and direct and skew displacement identities. [Davis’s verification history, 26 November](https://itsdavis.com/solved-conjectures/history/#2026-11-26-verify-finite-spine-record-counts-for-separable-derangements)
+- [SchroederInterior.lean](SchroederInterior.lean) proves an exact test for a diagonal hit inside a recorded branch. If the tree has $n$ leaves and the side branches account for $l$ of them, every displacement with $|d| \le n-2l$ can be tested using the direct side branches and one translated displacement in the remaining tree. [Verification and hashes](Verification-SchroederInterior.txt)
 
 The square-log limit for the actual counts remains open in Lean. Davis proved two-sided occupation estimates up to constant factors. The candidate proof needs a sharp estimate with a controlled error to obtain the logarithmic barriers for the concrete walk. It also needs endpoint concentration and the expected range at each finite size and root sign. [Davis’s logarithmic bounds, §1](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/logarithmic-bounds/)
 
+The [analytical audit](Analytic-audit.md) derives the required constants from Davis’s renewal identities on paper. It also gives a shorter proof of the upper bound on the number of occupied diagonals. The audit identifies which Green-function and Fourier estimates still need a formal proof for these permutations.
+
 ## Reproduce the checks
 
-Use Lean `leanprover/lean4:v4.33.1` with mathlib at `0df444a360eaa60ab8c11dca51a86af692955474`. The four original files import only `Mathlib`. The fifth imports `SeparableSource`. From this directory within a project at that revision, run `lake env lean -o SeparableSource.olean SeparableSource.lean`, then `lake env sh -c 'LEAN_PATH=".:${LEAN_PATH}" lean SchroederChildren.lean'` on a POSIX system. Each file prints its axiom dependencies. [Original verification](Verification.txt) · [Schröder-tree verification](Verification-Schroeder.txt)
+Use Lean `leanprover/lean4:v4.33.1` with mathlib at `0df444a360eaa60ab8c11dca51a86af692955474`. The four original files import only `Mathlib`. From this directory within a project at that revision, run the following commands on a POSIX system to check the two modules that build on `SeparableSource`. Each file prints its axiom dependencies. [Original verification](Verification.txt) · [Schröder-tree verification](Verification-Schroeder.txt)
+
+```sh
+lake env sh -eu -c '
+  export LEAN_PATH=".:${LEAN_PATH}"
+  lean -DwarningAsError=true -o SeparableSource.olean SeparableSource.lean
+  lean -DwarningAsError=true -o SchroederChildren.olean SchroederChildren.lean
+  lean -DwarningAsError=true SchroederInterior.lean
+'
+```
 
 From the Left to Solve Windows workspace these commands use the installed pinned toolchain and the shared research CPU limit.
 
