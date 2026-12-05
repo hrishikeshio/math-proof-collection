@@ -26,6 +26,14 @@ To refute Cowan's conjectures it would suffice to bound the chance that the dire
 
 The square-log limit for the actual counts remains open in Lean. Davis proved two-sided occupation estimates up to constant factors. The candidate proof needs a sharp estimate with a controlled error to obtain the logarithmic barriers for the concrete walk. It also needs endpoint concentration and the expected range at each finite size and root sign. [Davis’s logarithmic bounds, §1](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/logarithmic-bounds/)
 
+### A shorter route to the original conjectures
+
+Both conjectures would fail if the chance that a random separable permutation moves every card, multiplied by the logarithm of its size, tends to zero. Lean now reduces this conclusion to a single inequality on the actual permutations. In the formula below, $a(x)$ is the probability that every side branch at a direct root misses diagonal $x$. The random integer $J$ is the shift at a skew root. One needs some $\beta>1$ and $C\ge0$ such that $a(x)\,\mathbb E[f(x+J)]\le f(x)$ for every integer $x$, where $f(x)=C+\log(2+|x|)^\beta$. This inequality remains to be proved. [Conditional Cowan theorem](SchroederCowanBarrier.lean) · [Actual transition and survival](SchroederPrefixLaw.lean) · [Checked source hashes](Verification-Barrier.txt)
+
+Lean checks the normalization of the record distribution, the bound on the probability of excluded records, and the Fourier transform of the actual shifts. These results justify the passage from a finite permutation to the inequality above. The occupation calculation also gives a lower bound from four moments, conditional on their asymptotics. [Record coverage](SchroederRecordCoverage.lean) · [Shift transform](SchroederPrefixFourier.lean) · [Occupation moments](SchroederOccupationMoments.lean) · [Walk and cutoff checks](Verification-WalkCoverage.txt)
+
+It suffices to establish the inequality with $C=0$ outside a finite set. Each remaining displacement can be reached by a concrete side branch, which allows a constant to handle the finite set. Lean also checks the sharp leading coefficient of the shift probability and the exact formula relating a branch hit to the killing probability $1-a(x)$. [Finite set](SchroederBarrierCore.lean) · [Shift tail](SchroederSkewLaw.lean) · [Killing probability](SchroederKillingFromOccupation.lean) · [Verification](Verification-Sharp.txt)
+
 The [analytical audit](Analytic-audit.md) derives the required constants from Davis’s renewal identities on paper. It also gives a shorter proof of the upper bound on the number of occupied diagonals. The audit identifies which Green-function and Fourier estimates still need a formal proof for these permutations.
 
 ## Reproduce the checks
@@ -37,7 +45,12 @@ lake env sh -eu -c '
   export LEAN_PATH=".:${LEAN_PATH}"
   for module in SeparableSource SchroederChildren SchroederInterior SchroederTreeCount \
     SchroederCriticalMass SchroederSizeSeries SchroederSizeBounds SchroederSizeRatio \
-    SchroederAtoms SchroederLaw SeparableUpper SeparableUpperConcrete
+    SchroederAtoms SchroederLaw SeparableUpper SeparableUpperConcrete \
+    SchroederWalk SchroederRootLaw SchroederRecordCutoff SchroederRecordCoverage \
+    SeparableDriftIntegral SchroederDisplacementLaw SchroederUpperSurvival \
+    SchroederPrefixLaw SchroederPrefixFourier SchroederThreeHalves \
+    SchroederBarrierEndpoint SchroederCowanBarrier SchroederOccupationMoments SchroederConcaveDrift \
+    SchroederTail SchroederSkewTail SchroederSkewLaw SchroederBarrierCore SchroederKillingFromOccupation
   do
     lean -DwarningAsError=true -o "$module.olean" "$module.lean"
   done

@@ -1,0 +1,44 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+0df444a360eaa60ab8c11dca51a86af692955474
+5e446de2a584315874c58192b1a5b33e1ce74f4038862ed14478596b803667eb  SchroederCriticalMass.lean
+7ff46c1267b1879764428d506df7034c6ca6dc1992787734eb6115def92ac8a6  SchroederSizeSeries.lean
+'SeparableSize.smallSchroder_size_convolution' depends on axioms: [propext, Classical.choice, Quot.sound]
+211025216c3bbd865305c2a06d7644559556aa9ee952936568d7b76efec14924  SchroederSizeBounds.lean
+'SeparableSize.smallSchroder_size_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+5bad0a61587a9fb2f91a57c8c036d4d22ce82174579e81fec019857e37c4557d  SchroederSizeRatio.lean
+'SeparableSize.sizeWeight_ratio' depends on axioms: [propext, Classical.choice, Quot.sound]
+8746cf2a935daf917253864de556b6a2280a385edee1ed4074976855ba4bec0f  SchroederTail.lean
+'SeparableSize.atom_scale_tendsto' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSize.centralBinom_scale_tendsto' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSize.smallSchroder_scale_tendsto' depends on axioms: [propext, Classical.choice, Quot.sound]
+1b5e5b491c18cb5d1a5ad7acd05aebfb26d29c1ed82c456ce3aee80ffafcff89  SchroederSkewTail.lean
+'SchroederSkewTail.listCoefficient_hasSum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederSkewTail.correlation_scale_tendsto' depends on axioms: [propext, Classical.choice, Quot.sound]
+8ebc009214e8601bacfd6dbea9e022f2e2136323b33eaae7f3bb80a82f652019  SchroederSkewLaw.lean
+'SchroederSkewTail.stepCoefficient_scale_tendsto' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederSkewTail.eq_stepCoefficient_of_characteristic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederSkewTail.greenCoefficient_mul_skewTailCoefficient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.actualSkewStep_scale_tendsto' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.actualSkewStep_symmetric' depends on axioms: [propext, Classical.choice, Quot.sound]
+c8ba0e38e319e86e141f76cf2a798d251cc4a32e6e188217162be05aca32b95b  SchroederCowanBarrier.lean
+'SeparableSource.SchroederChildren.skew_logBarrier_moment_ne_top' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.excludes_cowan_of_actual_logBarrier' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+9a64fd3a1f3069cd7f4268bca2f5fd9da964b772b830de49b56a5e17a137bf44  SchroederBarrierCore.lean
+'SeparableSource.SchroederChildren.directFactor_lt_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.pad_logBarrier_on_finite_core' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.excludes_cowan_of_exterior_logBarrier' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+489479a3c520dc516b925fccc504157f2a284c7556cf76bf263b7916576bc19b  SchroederKillingFromOccupation.lean
+'SeparableSource.SchroederChildren.direct_killing_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.killingFromOccupation_deriv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

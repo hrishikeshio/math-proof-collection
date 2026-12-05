@@ -1,0 +1,47 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+0df444a360eaa60ab8c11dca51a86af692955474
+d7f99f0c41ccbec853d9f342d72ffc0dac99771adab5965f72543c0830bbfe03  SchroederDisplacementLaw.lean
+'SeparableSource.SchroederChildren.rootRecord_displacement_characteristic' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+e3415272cb1d81864ae12304821c47f75c65c4e6a701608438f2505a7ad11cd2  SchroederUpperSurvival.lean
+'SeparableSource.SchroederChildren.killedOffsetMass_moment' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.prefix_survival_le_of_fourier_and_moment' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+b125119e3b3796e2f40ee44ccb72d01e72af6783842292c90da2ebe5d833ec37  SchroederPrefixLaw.lean
+'SeparableSource.SchroederChildren.prefixMoment_direct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.prefixMoment_skew' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.prefixMoment_odd_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.actual_prefix_survival_of_logBarrier' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+4721644038804be18225f4a5ab95cfff1fea2810a02d6f6a51228391b5a8d438  SchroederPrefixFourier.lean
+'SeparableSource.SchroederChildren.rawPrefixOffset_characteristic' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+019343a3a3be320e0c1cbf60aa100e0d5a1cd4e5c5dd82ecbf811d960e8d5900  SchroederThreeHalves.lean
+'SeparableSource.SchroederChildren.excludes_cowan_of_critical_cutoff_survival' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+fba45698ff75864b9bb876c52b25d52f95a85e7a57a0ebf72fbdb7622e9d6b90  SchroederBarrierEndpoint.lean
+'SeparableSource.SchroederChildren.excludes_cowan_of_logBarrier' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+c8ba0e38e319e86e141f76cf2a798d251cc4a32e6e188217162be05aca32b95b  SchroederCowanBarrier.lean
+'SeparableSource.SchroederChildren.skew_logBarrier_moment_ne_top' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.excludes_cowan_of_actual_logBarrier' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+3993ac61c1d3a2b7a98d06e96e537f8b23993e2852f44c4829d63247bb34b332  SchroederOccupationMoments.lean
+'SeparableSource.SchroederChildren.diagonalPointPower_skewSum' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.boltzmannOccupation_eventually_ge_two_thirds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+9a3c594698a50aff51b32f22af5a866b652ae7472d141332bd78e47a56d2c6f8  SchroederConcaveDrift.lean
+'SchroederConcaveDrift.finite_drift_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederConcaveDrift.logPower_increment' depends on axioms: [propext, Classical.choice, Quot.sound]

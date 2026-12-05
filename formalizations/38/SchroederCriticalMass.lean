@@ -92,7 +92,7 @@ private theorem catalan_monotone : Monotone catalan := by
     (fun _ _ => Nat.zero_le _) (Finset.mem_univ (0 : Fin (k+1)))
   simpa using h
 
-private theorem atom_shift_bound (a j : ℕ) : atom a ≤ 4^j * atom (a+j) := by
+theorem atom_shift_bound (a j : ℕ) : atom a ≤ 4^j * atom (a+j) := by
   cases a with
   | zero => exact (mul_nonneg (by positivity) (atom_nonneg _))
   | succ a =>
@@ -110,7 +110,7 @@ theorem radius_bounds : 0 < radius ∧ radius < 1/5 := by
   unfold radius
   constructor <;> nlinarith [Real.sq_sqrt (by norm_num : 0 ≤ (2:ℝ)), Real.sqrt_nonneg 2]
 
-private theorem atom_le_half (j : ℕ) : atom j ≤ 1/2 := by
+theorem atom_le_half (j : ℕ) : atom j ≤ 1/2 := by
   by_cases h : j = 0
   · norm_num [h,atom]
   have hj : (1:ℝ) ≤ j := by exact_mod_cast (by omega : 1 ≤ j)

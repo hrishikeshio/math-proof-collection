@@ -81,6 +81,10 @@ private theorem atom_square_root : (1 - atomSeries) ^ 2 = (1 : PS) - X := by
     ring
   linear_combination hsq - htwo
 
+theorem atomSeries_square_root :
+    ((1 : PowerSeries ℝ) - PowerSeries.mk atom) ^ 2 = 1 - X :=
+  atom_square_root
+
 private def discriminantRoot : PS := 1 - X - 2 * (largeSeries * X)
 
 private theorem discriminantRoot_sq : discriminantRoot ^ 2 = 1 - 6 * X + X ^ 2 := by

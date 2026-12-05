@@ -1,0 +1,27 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+0df444a360eaa60ab8c11dca51a86af692955474
+06154c7138268995e868b761ca3dcf5b4087c9fa7468d14081493226b712a893  SchroederWalk.lean
+'SchroederWalk.stepCharacteristic_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederWalk.step_atom_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+ca8d575793258784d7c533dae25f80beae139b96b04b34c6ac47349094131f64  SchroederRootLaw.lean
+'SeparableSource.SchroederChildren.rootRecordPairsEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.tsum_list_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.rootRecord_weight_normalized' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+f90795f779d28c86339337174753565bd5f6924572a334f87ca27fca45c99a09  SchroederRecordCutoff.lean
+'SeparableSource.SchroederChildren.layer_normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.cutoffRecords_polynomial_coverage' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.summable_criticalSize_thirdMoment' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+258cd40837f0c3da6b84d7370a11631b05c6bbc3f7cd4185e71b10bbf414a1c9  SchroederRecordCoverage.lean
+'SeparableSource.SchroederChildren.root_record_moment_ne_top' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.criticalCutoffRecords_coverage' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+b5fcd9edcf75a02783e8611819a3625e3e9e4b853ef6435a5a693265ad9a7627  SeparableDriftIntegral.lean
+'SeparableDrift.folded_kernel_integral' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableDrift.drift_kernel_integral' depends on axioms: [propext, Classical.choice, Quot.sound]
