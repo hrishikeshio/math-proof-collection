@@ -1,0 +1,12 @@
+name = "admissible_determinant"
+version = "1.0.0"
+defaultTargets = ["AdmissibleDeterminant"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "AdmissibleDeterminant"
+roots = ["AdmissibleTableaux", "FirstExitDeterminant", "AdmissibleDeterminant", "ChainShuffle", "TableauFirstExit"]
