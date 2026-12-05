@@ -1,0 +1,107 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+0df444a360eaa60ab8c11dca51a86af692955474
+38963b8ea70000e49b76d720d8ab004ec0ccd49b6849a0988c966e1ce73cc9bb  SeparableSource.lean
+'SeparableSource.separable_has_cut' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.split_direct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.split_skew' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.miss_directSum_iff' depends on axioms: [propext, Quot.sound]
+'SeparableSource.miss_skewSum_iff' depends on axioms: [propext, Quot.sound]
+'SeparableSource.least_direct_block' depends on axioms: [propext, Quot.sound]
+'SeparableSource.least_skew_block' depends on axioms: [propext, Quot.sound]
+'SeparableSource.separable_iff_least_cut_expression' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.separable_iff_unique_least_cut_expression' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.card_least_cut_expressions' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.card_least_cut_misses' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.separable_iff_signed_binary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.signed_average' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.actual_main_diagonal_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+2c703ae084498deabcd91d529e07ff43e3bf759247b7853b8dc0850d9d15a6a1  SchroederChildren.lean
+'SeparableSource.SchroederChildren.fuse_childrenFor' depends on axioms: [propext]
+'SeparableSource.SchroederChildren.childrenFor_size' depends on axioms: [propext]
+'SeparableSource.SchroederChildren.childrenFor_root_arity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.childrenFor_alternate' depends on axioms: [propext, Quot.sound]
+'SeparableSource.SchroederChildren.fuseRight_properties' depends on axioms: [propext, Quot.sound]
+'SeparableSource.SchroederChildren.nodeEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.nodeEquiv_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.NodeData.child_size_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.RootRecord.fill_children' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.RootRecord.fill_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.RootRecord.side_child_smaller' depends on axioms: [propext, Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.fill_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.fill_injective' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.followsLargest_of_sideSize_lt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.completion_count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.completion_count_perm' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.completed_permutation_count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.RootRecord.fill_miss_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.missesChildren_direct_iff' depends on axioms: [propext, Quot.sound]
+'SeparableSource.SchroederChildren.missesChildren_at_mark' depends on axioms: [propext, Quot.sound]
+69605cbabc2320760ea2a7c5ffab681d3dcb81c11bf1a5c405cdf7c5e1798893  SchroederInterior.lean
+'SeparableSource.SchroederChildren.RootRecord.fill_miss_iff_of_interior' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.SpineRecord.fill_miss_iff_of_interior' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+c1853c4f631aa5926d0d77e066c5b4674cbf2544e5d154ebb03c0ab3c9a7a76b  SchroederTreeCount.lean
+'SeparableSource.SchroederChildren.card_fittingTrees_eq_smallSchroder' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.card_signed_permutations_eq_smallSchroder' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.card_canonicalRoots_eq_smallSchroder' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.sepCount_eq_largeSchroder' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.sepCount_eq_twice_smallSchroder' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.card_canonicalTrees_eq_twice_smallSchroder' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+2cc824a61d8f767ad57101986d196cd71ceba7a43126fdd85948fc600c7f53cd  SchroederCriticalMass.lean
+1dd8bd191ffd6daf4e8ceeb4c13866f26515c22030d5270da36722cef5c4a385  SchroederSizeSeries.lean
+'SeparableSize.smallSchroder_size_convolution' depends on axioms: [propext, Classical.choice, Quot.sound]
+211025216c3bbd865305c2a06d7644559556aa9ee952936568d7b76efec14924  SchroederSizeBounds.lean
+'SeparableSize.smallSchroder_size_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+5bad0a61587a9fb2f91a57c8c036d4d22ce82174579e81fec019857e37c4557d  SchroederSizeRatio.lean
+'SeparableSize.sizeWeight_ratio' depends on axioms: [propext, Classical.choice, Quot.sound]
+3a3be4e3ca9d424fce3e0b42dc0810e4d584ed10e61af7d4a8c0352a0fe360ee  SchroederAtoms.lean
+'SchroederAtoms.characteristic_norm_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederAtoms.atom_norm_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederAtoms.law_atom_norm_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+d3bb64a530a598d657218dcc0178d6605138e12c21afe37407f735315f9a0c54  SchroederLaw.lean
+'SchroederLaw.size_hasSum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederLaw.singleMass_characteristic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederLaw.singleMass_normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederLaw.singleMass_eq_fittingTrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SchroederLaw.totalMass_atom_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+004e424b820145392ebd119c4342f020bb07913363e4eb04500d82f611f16f46  SeparableUpper.lean
+'SeparableSource.SchroederChildren.SpineRecord.unique_of_followsLargest' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.finite_hit_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SeparableSource.SchroederChildren.actual_upper_of_prefix_estimates' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.excludes_cowan_of_three_halves' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+64b89d6e386d01a83df5c93e84ce0bba2e03a0a6792e98eb5543ab086badd32b  SeparableUpperConcrete.lean
+'SeparableSource.SchroederChildren.critical_weight_le_count_ratio' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SeparableSource.SchroederChildren.excludes_cowan_of_actual_three_halves' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

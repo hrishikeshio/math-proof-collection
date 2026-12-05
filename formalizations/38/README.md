@@ -14,20 +14,33 @@ Write \(s_n=|\operatorname{Av}_n(2413,3142)|\), \(d_n\) for the number of derang
 - [SchroederChildren.lean](SchroederChildren.lean) constructs the alternating Schröder tree, counts the ways to complete a finite record by a permutation of the required size, and tracks displacement at every recorded node. Cinna Davis previously formalized finite record counts and direct and skew displacement identities. [Davis’s verification history, 26 November](https://itsdavis.com/solved-conjectures/history/#2026-11-26-verify-finite-spine-record-counts-for-separable-derangements)
 - [SchroederInterior.lean](SchroederInterior.lean) proves an exact test for a diagonal hit inside a recorded branch. If the tree has $n$ leaves and the side branches account for $l$ of them, every displacement with $|d| \le n-2l$ can be tested using the direct side branches and one translated displacement in the remaining tree. [Verification and hashes](Verification-SchroederInterior.txt)
 
+### Size law and finite records
+
+At size $n\ge2$ the number of separable permutations with either specified root sign is the small Schröder number $b_n$. Lean proves this for the actual permutations used in the conjecture. Davis and the CKZ development previously verified the corresponding enumerations. [Tree and permutation counts](SchroederTreeCount.lean) · [Davis’s formalization](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/formalization/) · [Earlier CKZ cardinality theorem](https://github.com/1337isnot1337/solved-conjectures/blob/f80374b50ee926c3324ab5b2e51ea6b87f142292/lean/Conjectures/CKZUpstream/D5/S1/Words/Patterns/Separable/ActualCardinality.lean)
+
+Write $R=3-2\sqrt2$ and $w_n=b_n R^n$. The checked inequalities give $1/48\le n\sqrt n\,w_n\le1/4$ at each $n\ge2$. For $2\le m\le n$ they also give $1\le w_m/w_n\le n(n-1)/(m(m-1))$. This directly compares a finite record with its critical weight, including when the two sizes are close. [Coefficient identity](SchroederSizeSeries.lean) · [Catalan estimates](SchroederCriticalMass.lean) · [Size bounds](SchroederSizeBounds.lean) · [Size ratio](SchroederSizeRatio.lean)
+
+For $H\ge1$ independent critical side trees, the probability that their total number of leaves equals any particular integer is at most $16384/H^2$. Lean checks the generating function, normalization and Fourier inversion for these tree counts. [Fourier estimates](SchroederAtoms.lean) · [Actual size distribution](SchroederLaw.lean)
+
+To refute Cowan's conjectures it would suffice to bound the chance that the direct side branches all miss the diagonal through an initial segment of the tree. Lean proves the transfer from such a bound with exponent $3/2$, together with a polynomial bound for excluded records, to $(\log n)q_n\to0$. The finite count comparison in this transfer is unconditional. [Finite record proof](SeparableUpper.lean) · [Precise hypotheses and conclusion](SeparableUpperConcrete.lean) · [Verification and source hashes](Verification-SizeLaws.txt)
+
 The square-log limit for the actual counts remains open in Lean. Davis proved two-sided occupation estimates up to constant factors. The candidate proof needs a sharp estimate with a controlled error to obtain the logarithmic barriers for the concrete walk. It also needs endpoint concentration and the expected range at each finite size and root sign. [Davis’s logarithmic bounds, §1](https://itsdavis.com/solved-conjectures/results/separable-derangements-limit/logarithmic-bounds/)
 
 The [analytical audit](Analytic-audit.md) derives the required constants from Davis’s renewal identities on paper. It also gives a shorter proof of the upper bound on the number of occupied diagonals. The audit identifies which Green-function and Fourier estimates still need a formal proof for these permutations.
 
 ## Reproduce the checks
 
-Use Lean `leanprover/lean4:v4.33.1` with mathlib at `0df444a360eaa60ab8c11dca51a86af692955474`. The four original files import only `Mathlib`. From this directory within a project at that revision, run the following commands on a POSIX system to check the two modules that build on `SeparableSource`. Each file prints its axiom dependencies. [Original verification](Verification.txt) · [Schröder-tree verification](Verification-Schroeder.txt)
+Use Lean `leanprover/lean4:v4.33.1` with mathlib at `0df444a360eaa60ab8c11dca51a86af692955474`. From this directory in a project at that revision, the following POSIX command rebuilds the finite record and size-law modules in dependency order. [Original verification](Verification.txt) · [Schröder-tree verification](Verification-Schroeder.txt) · [Size-law verification](Verification-SizeLaws.txt)
 
 ```sh
 lake env sh -eu -c '
   export LEAN_PATH=".:${LEAN_PATH}"
-  lean -DwarningAsError=true -o SeparableSource.olean SeparableSource.lean
-  lean -DwarningAsError=true -o SchroederChildren.olean SchroederChildren.lean
-  lean -DwarningAsError=true SchroederInterior.lean
+  for module in SeparableSource SchroederChildren SchroederInterior SchroederTreeCount \
+    SchroederCriticalMass SchroederSizeSeries SchroederSizeBounds SchroederSizeRatio \
+    SchroederAtoms SchroederLaw SeparableUpper SeparableUpperConcrete
+  do
+    lean -DwarningAsError=true -o "$module.olean" "$module.lean"
+  done
 '
 ```
 
