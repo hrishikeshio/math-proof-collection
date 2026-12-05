@@ -8,6 +8,13 @@ The manuscripts present proofs for mathematical review. Some results are counter
 
 ## Review status and prior work
 
+The [Lean formalization index](formalizations/README.md) records the statements checked so far and identifies external theorems used in their interpretation.
+
+- **7 · Stanley sequences.** On December 2, siddsg7 published a proof of Moy and Rolnick's Conjecture 7.1, before this collection's public release. The collection also studies asymptotic ratios for other blocks. [Earlier public proof](https://gist.github.com/siddsg7/033b322edab566ad1112cf0831534d47)
+- **19 · Reordering random permutations.** The fixed-number-of-factors conclusion follows from Nica's 1994 theorem on fixed points of nontrivial words in independent random permutations. This also credits the prior work underlying Andersen's suggested asymptotic. The manuscript separately studies a growing number of factors. [Nica](https://doi.org/10.1002/rsa.3240050506) · [Andersen's answer](https://mathoverflow.net/a/396880)
+- **23 · Hypercombs.** An earlier preprint gives strict log-concavity for sufficiently long combs at each fixed uniformity. The manuscript's stronger claim covers all lengths. [September 2026 preprint](https://aixiv.science/abs/aixiv.260910.000002) · [Galvin and Sharpe, Question 1.10](https://ajc.maths.uq.edu.au/pdf/94/ajc_v94_p093.pdf#page=7)
+- **28 · Quadratic matrix.** Felix Graeber publicly proved the general odd-size result and even-size extension on December 1, using the same change of basis as this manuscript. The earlier finite cases at sizes 3, 5 and 7 are due to zarnab222-dev. [Graeber's proof](https://github.com/lefttosolve2/open-math-agents/pull/105889#issuecomment-7322236336) · [Finite cases](https://github.com/lefttosolve2/open-math-agents/pull/105941)
+
 The [catalogue and submission notes](CATALOGUE-NOTES.md) record where the scope of the original question or earlier public proofs affects a claim. The [full review index](REVIEW-MAP.md) lists the 33 source questions and the five catalogue cards identified.
 
 - **30 · Von Mises transformations.** This manuscript classifies a single measurable map that preserves membership in the von Mises family for **every** input law. The catalogue entry for a specified input law uses a different quantifier. For a single law, whuber had already given a quantile construction. [Original question](https://mathoverflow.net/q/173099) · [whuber's answer](https://stats.stackexchange.com/questions/105905/what-transformations-preserve-the-von-mises-distribution)
