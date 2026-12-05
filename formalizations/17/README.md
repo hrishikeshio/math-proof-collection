@@ -10,6 +10,8 @@ Both final theorems pass the Lean 4.33.1 kernel with axioms `propext`, `Classica
 
 ## Reproduce
 
+The [single-file proof](TriangleContainment.lean) includes the necessary MIT-licensed definitions and integral lemmas from Jandhyala, with his copyright notice. In the pinned mathlib environment it can be checked directly with `lake env lean /path/to/TriangleContainment.lean`.
+
 Use a mathlib checkout at [commit 0df444a](https://github.com/leanprover-community/mathlib4/tree/0df444a360eaa60ab8c11dca51a86af692955474) with its cache installed and Python 3. Supply Jandhyala's [original Triangle.lean at the pinned revision](https://github.com/jvvk/mathematics/blob/f52fbecf065ff886db58cd2d6d1a3c9e25c2e336/smallest-enclosing-copy/lean/EnclosingCopy/Enclosing/Triangle.lean). Run the command from the mathlib checkout.
 
 ```text
