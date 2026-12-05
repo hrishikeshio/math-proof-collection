@@ -1,37 +1,30 @@
-# Item 21 · Fixed-perimeter integer tetrahedra
+# Item 21 · The leading coefficient for integer tetrahedra
 
-Hrishikesh Huilgolkar
+**Hrishikesh Huilgolkar.** AI tools assisted with the formalization and verification.
 
-**Partial Lean formalization.** Lean proves that the actual labeled tetrahedron count has a limit after division by $n^5$ and identifies that limit with a six-dimensional Feynman integral. It also checks an exact rational quadrature inequality. The step bounding that integral by the checked quadrature remains open in this package. The collection manuscript supplies the mathematical argument for excluding the proposed integer denominator. [Manuscript and certified interval](../../integer-tetrahedra/perimeter-constant.md)
+Lean disproves the proposed value of the leading coefficient in East, Hendriksen and Park’s Conjecture 4.1. For the number of congruence classes of nondegenerate integer-edge tetrahedra of perimeter $n$, the limit of the count divided by $n^5$ is strictly smaller than $1/229024$. The authors’ labeled coefficient $3/28628$ in Conjecture 4.2 is also too large. The paper describes its proposed denominator as tentative. [Original conjectures, §4](https://arxiv.org/pdf/2112.00899#page=12) · [Published paper](https://doi.org/10.1016/j.comgeo.2022.101915)
 
-East, Hendriksen and Park's Conjecture 4.1 proposes that the number of congruence classes of integer tetrahedra of perimeter n is asymptotic to $n^5/229024$. Their equivalent Conjecture 4.2 predicts $3n^5/28628$ for labeled tetrahedra. The paper describes the denominator as tentative. [Original conjectures, §4](https://arxiv.org/pdf/2112.00899#page=12) · [Published paper](https://doi.org/10.1016/j.comgeo.2022.101915)
+The proof counts positive integer edge assignments that arise from a real tetrahedron with nonzero volume. The unlabeled count identifies two assignments if a single permutation of the four vertices carries one to the other. This is the source’s orbit model. The proof also checks that two ordered realizations with the same six lengths are related by an orthogonal transformation after translation. [Orbit model, equation (2.2)](https://arxiv.org/pdf/2112.00899#page=4)
 
-## What Lean proves
+## Proof and attribution
 
-- **The count limit.** Let p be the mass of the realizability region under six independent unit exponential edge densities. The labeled count divided by $n^5$ tends to $p/120$. The proof builds the geometric tetrahedron from three independent real edge vectors, identifies its Gram matrix, proves the region boundary has measure zero, and takes the limit of the integer perimeter grids. The final theorem is `TetrahedronGeometry.labeled_exp_asymptotic`. [Geometry source](TetrahedronGeometry.lean)
-- **The finite certificate.** `TetrahedronQuadrature.exact_cubature_below_prediction` proves that the specified unrounded cubature is strictly smaller than $2880/229024$, the value of p predicted by Conjecture 4.2. The integer upper sum is 7591170150416193 at scale $2^{65}$, before multiplying by $192/\pi$. The file also proves one-coordinate comparison inequalities and checks the reduction of 720 edge orders to 30 representatives. [Certificate source](TetrahedronCertificate.lean)
-- **A scalar integral.** For every positive edge length the Gaussian substitution in `TetrahedronSchwinger.schwinger` proves the Schwinger identity used in the change to a Feynman integral. [Integral source](TetrahedronSchwinger.lean)
-- **Jandhyala’s Feynman integral.** `TetrahedronTransform.feynman_mass` proves that $p$ is $4/\pi$ times the integral of $e^{-\sum\beta_i}\prod\sqrt{\beta_i}/U(\beta)^2$ over six positive real coordinates. The 16 terms of $U$ correspond to complements of spanning trees of the tetrahedral graph. The derivation proves the Schwinger formula, the rank-three matrix-gamma normalization $\pi^2/(2\det(A)^2)$, and the Jacobians through to the six Feynman parameters. [Self-contained Feynman source](TetrahedronFeynman.lean)
+1. The labeled lattice count divided by $n^5$ tends to $p/120$, where $p$ is the probability that six independent unit-exponential lengths form a tetrahedron on six specified edges. The proof takes the lattice limit over the unit simplex and verifies the Gram-determinant boundary has measure zero.
+2. The Schwinger integral and a three-dimensional matrix-gamma integral give Vamshi Jandhyala’s integral representation for $p$. Jandhyala had already derived the representation and computed $p\approx0.0125749944167$ numerically. His derivation and numerical estimates are credited here. [Jandhyala’s account and code](https://vamshij.com/research/broken-stick-feynman/)
+3. The 720 orderings of the six edges reduce to 30 integrals over five ratios. Each admits a positive quadrature upper bound. Lean checks the reduction, the variable-by-variable inequalities including boundary nodes, and all 30 finite arithmetic bounds. In units of $2^{-65}$, the directed-rounded integer sum is exactly 7591170150416193, before the normalization $192/\pi$.
+4. The nonidentity permutations of the vertices contribute only $O(n^4)$ fixed edge assignments. East, Hendriksen and Park used this argument to prove the labeled and unlabeled conjectures equivalent. The Lean proof derives the limit $p/2880$ for the actual quotient count. [Authors’ comparison, §4](https://arxiv.org/pdf/2112.00899#page=13)
 
-Vamshi Jandhyala published the Feynman integral transformation in October 2026 and reported $p\approx0.0125749944167$ from two numerical calculations. His account identifies the analytic inputs quoted in his own Lean work. The remaining formal comparison here must pass from his integral to ordered sectors of five ratios, apply the one-coordinate inequalities across each sector, and identify the result with the certified finite sum. [Jandhyala’s preprint and code](https://vamshij.com/research/broken-stick-feynman/)
+Lean also proves that the actual positive denominator exceeds the exact rational value 229024.59. The theorem is `TetrahedronFinal.true_perimeter_denominator`.
 
-## Reproduction
+The manuscript gives the two-sided numerical enclosure $229025.9466171<C<229025.9466185$ for the actual denominator $C$. The Lean disproof only requires a directed upper bound for $p$. [Manuscript and two-sided certificate](../../integer-tetrahedra/perimeter-constant.md)
 
-Use Lean 4.33.1 with mathlib at commit `0df444a360eaa60ab8c11dca51a86af692955474`. From a Lake project with that toolchain and built dependency, run each file independently, supplying its path from the project directory. The Feynman source includes its geometric and scalar dependencies. The certificate performs its finite arithmetic in the Lean kernel and takes considerably longer than the other files. [Pinned mathlib revision](https://github.com/leanprover-community/mathlib4/tree/0df444a360eaa60ab8c11dca51a86af692955474)
+## Reproduce the formal proof
 
-```text
-lake env lean -j 2 path/to/TetrahedronGeometry.lean
-lake env lean -j 2 path/to/TetrahedronCertificate.lean
-lake env lean -j 2 path/to/TetrahedronSchwinger.lean
-lake env lean -j 2 path/to/TetrahedronFeynman.lean
+[TetrahedronExclusion.lean](TetrahedronExclusion.lean) contains the full proof in a single source file. Use Lean 4.33.1 and a built mathlib at commit `0df444a360eaa60ab8c11dca51a86af692955474`. From that Lake project, run the following command. The finite upper certificate accounts for most of the check time. [Pinned mathlib](https://github.com/leanprover-community/mathlib4/tree/0df444a360eaa60ab8c11dca51a86af692955474)
+
+```console
+lake env lean -j 2 /path/to/TetrahedronExclusion.lean
 ```
 
-Each file includes `#print axioms` for its public results. The checked proofs use only `propext`, `Classical.choice`, and `Quot.sound`.
+The final theorems are `TetrahedronFinal.ehp_conjecture_4_1_false` and `TetrahedronFinal.ehp_conjecture_4_2_false`. Both also appear in the equivalent ratio-to-one formulation with the suffix `_ratio_false`. Each axiom report contains only `propext`, `Classical.choice` and `Quot.sound`. The [SHA-256 manifest](SHA256SUMS) identifies the complete proof and the four independently checkable component sources.
 
-| File | SHA-256 |
-| --- | --- |
-| TetrahedronGeometry.lean | `567eb39abaff762335b5bd084a20d22db6bc92bb79d690ae33f6d816aefc90b7` |
-| TetrahedronCertificate.lean | `4883f78baea51756ec9f6267867be5261bbdafcc85b3adbd30c8d953ac0ff34c` |
-| TetrahedronSchwinger.lean | `55f958c9bf3cf97308792fede9ebfd292d0cf013c4ad60e4c67d0dab203d2a81` |
-| TetrahedronFeynman.lean | `0fa93222b1a673ef7a67d6bbf1ecf2764240dde265d49a4ee5cc3a4693a0fb94` |
-
+The component files remain available for readers interested only in the [geometric lattice limit](TetrahedronGeometry.lean), [finite certificate](TetrahedronCertificate.lean), [Schwinger identity](TetrahedronSchwinger.lean) or [Feynman integral](TetrahedronFeynman.lean).
