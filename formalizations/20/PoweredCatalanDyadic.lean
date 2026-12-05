@@ -248,9 +248,258 @@ theorem permutation_form_of_question (callan : CallanEnumeration) (n : ℕ) :
     (∑ k ∈ range (2^n), binary k) = avoidanceCount (n+1) :=
   (dyadic_eq_callan_row n).trans (callan n).symm
 
+/-- Marks are indexed by positions. Their values give Rubey's subset of labels. -/
+def RunStart {n : ℕ} (π : Equiv.Perm (Fin n)) (j : Fin n) : Prop :=
+  ∀ i : Fin n, i.val+1=j.val → π j < π i
+
+def Marked {n : ℕ} (π : Equiv.Perm (Fin n)) (j : Fin n) : Prop :=
+  RunStart π j ∧ ∃ l : Fin n, j < l ∧ π j < π l
+
+def RightMaximum {n : ℕ} (π : Equiv.Perm (Fin n)) (j : Fin n) : Prop :=
+  ∀ l : Fin n, j < l → π l ≤ π j
+
+theorem unmarked_start {n : ℕ} {π : Equiv.Perm (Fin n)} {j : Fin n}
+    (hstart : RunStart π j) (h : ¬ Marked π j) : RightMaximum π j := by
+  intro l hl
+  exact le_of_not_gt (fun hgt => h ⟨hstart,l,hl,hgt⟩)
+
+theorem starts_or_preceded_by_ascent {n : ℕ} (π : Equiv.Perm (Fin n)) (j : Fin n) :
+    RunStart π j ∨ ∃ i : Fin n, i.val+1=j.val ∧ π i < π j := by
+  by_cases hs : RunStart π j
+  · exact Or.inl hs
+  · unfold RunStart at hs
+    push Not at hs
+    obtain ⟨i,hij,hle⟩ := hs
+    exact Or.inr ⟨i,hij,lt_of_le_of_ne hle fun he => by
+      have := congrArg Fin.val (π.injective he)
+      omega⟩
+
+theorem unmarked_ascent_ends_at_maximum {n : ℕ} {π : Equiv.Perm (Fin n)}
+    (ha : Avoids π) {j k : Fin n} (hjk : k.val=j.val+1) (hπ : π j < π k)
+    (hu : ¬ Marked π j) : RightMaximum π k := by
+  rcases starts_or_preceded_by_ascent π j with hs | ⟨i,hij,hi⟩
+  · exact False.elim (hu ⟨hs,k,show j.val < k.val by omega,hπ⟩)
+  · rcases (avoids_iff_extremal_ascents π).mp ha j k hjk hπ with he | he
+    · exact False.elim (not_lt_of_ge (he i (show i.val < j.val by omega)) hi)
+    · exact he
+
+theorem adjacent_unmarked_end_at_maximum {n : ℕ} {π : Equiv.Perm (Fin n)}
+    (ha : Avoids π) {j k : Fin n} (hjk : k.val=j.val+1)
+    (hj : ¬ Marked π j) (hk : ¬ Marked π k) : RightMaximum π k := by
+  rcases lt_trichotomy (π j) (π k) with h | h | h
+  · exact unmarked_ascent_ends_at_maximum ha hjk h hj
+  · have := congrArg Fin.val (π.injective h)
+    omega
+  · apply unmarked_start _ hk
+    intro i hi
+    have hpos : i=j := Fin.ext (by omega)
+    rwa [hpos]
+
+theorem unmarked_first_is_largest {n : ℕ} (π : Equiv.Perm (Fin (n+1)))
+    (h : ¬ Marked π 0) : π 0=Fin.last n := by
+  have hm := unmarked_start (π:=π) (j:=0) (by intro i hi; simp at hi) h
+  let p := π.symm (Fin.last n)
+  have hp : π p = Fin.last n := π.apply_symm_apply _
+  by_cases hz : p=0
+  · rwa [hz] at hp
+  · exact le_antisymm (Fin.le_last _) (hp ▸ hm p (Fin.pos_iff_ne_zero.mpr hz))
+
+theorem empty_marked_iff_decreasing {n : ℕ} (π : Equiv.Perm (Fin n)) :
+    (∀ j, ¬ Marked π j) ↔ StrictAnti π := by
+  constructor
+  · intro hu
+    have hr (d : ℕ) : ∀ j : Fin n, j.val=d → RightMaximum π j := by
+      induction d using Nat.strong_induction_on with
+      | h d ih =>
+        intro j hd
+        apply unmarked_start _ (hu j)
+        intro i hij
+        have hlt : i<j := by change i.val < j.val; omega
+        exact lt_of_le_of_ne (ih i.val (by omega) i rfl j hlt)
+          (fun he => hlt.ne (π.injective he).symm)
+    intro j k hjk
+    exact lt_of_le_of_ne (hr j.val j rfl k hjk) (fun he => hjk.ne (π.injective he).symm)
+  · rintro h j ⟨_,l,hjl,hπ⟩
+    exact (not_lt_of_ge (h hjl).le) hπ
+
+/-- Prepending the largest card keeps the old relative order. -/
+def frontMax {n : ℕ} (π : Equiv.Perm (Fin n)) : Equiv.Perm (Fin (n+1)) where
+  toFun := Fin.cases (Fin.last n) (fun j => (π j).castSucc)
+  invFun := Fin.lastCases 0 (fun j => (π.symm j).succ)
+  left_inv j := by
+    cases j using Fin.cases <;> simp
+  right_inv j := by
+    cases j using Fin.lastCases <;> simp
+
+@[simp] theorem frontMax_zero {n : ℕ} (π : Equiv.Perm (Fin n)) :
+    frontMax π 0 = Fin.last n := rfl
+
+@[simp] theorem frontMax_succ {n : ℕ} (π : Equiv.Perm (Fin n)) (j : Fin n) :
+    frontMax π j.succ = (π j).castSucc := rfl
+
+theorem frontMax_runStart {n : ℕ} (π : Equiv.Perm (Fin n)) (j : Fin n) :
+    RunStart (frontMax π) j.succ ↔ RunStart π j := by
+  constructor
+  · intro h i hi
+    exact h i.succ (by simp; omega)
+  · intro h i
+    refine Fin.cases (fun _ => Fin.castSucc_lt_last _) (fun k hk => ?_) i
+    exact h k (by simp at hk; omega)
+
+theorem frontMax_marked {n : ℕ} (π : Equiv.Perm (Fin n)) (j : Fin n) :
+    Marked (frontMax π) j.succ ↔ Marked π j := by
+  unfold Marked
+  rw [frontMax_runStart]
+  apply and_congr_right
+  intro _
+  constructor
+  · rintro ⟨l,hl,hπ⟩
+    obtain ⟨k,rfl⟩ := Fin.exists_succ_eq_of_ne_zero (x:=l)
+      (fun hz => (Fin.not_lt_zero _ (hz ▸ hl)))
+    exact ⟨k,Fin.succ_lt_succ_iff.mp hl,hπ⟩
+  · rintro ⟨k,hk,hπ⟩
+    exact ⟨k.succ,Fin.succ_lt_succ_iff.mpr hk,hπ⟩
+
+theorem frontMax_avoids {n : ℕ} (π : Equiv.Perm (Fin n)) :
+    Avoids (frontMax π) ↔ Avoids π := by
+  constructor
+  · rintro h ⟨i,j,k,l,hij,hjk,hkl,hi,hj,hk⟩
+    exact h ⟨i.succ,j.succ,k.succ,l.succ,Fin.succ_lt_succ_iff.mpr hij,
+      by simp; omega,Fin.succ_lt_succ_iff.mpr hkl,hi,hj,hk⟩
+  · rintro h ⟨i,j,k,l,hij,hjk,hkl,hi,hj,hk⟩
+    have hpos : i≠0 := by
+      rintro rfl
+      exact not_lt_of_ge (Fin.le_last _) hi
+    obtain ⟨i,rfl⟩ := Fin.exists_succ_eq_of_ne_zero hpos
+    obtain ⟨j,rfl⟩ := Fin.exists_succ_eq_of_ne_zero (x:=j)
+      (fun hz => Fin.not_lt_zero _ (hz ▸ hij))
+    have hposk : k≠0 := by intro hk0; subst k; simp at hjk
+    obtain ⟨k,rfl⟩ := Fin.exists_succ_eq_of_ne_zero hposk
+    obtain ⟨l,rfl⟩ := Fin.exists_succ_eq_of_ne_zero (x:=l)
+      (fun hz => Fin.not_lt_zero _ (hz ▸ hkl))
+    exact h ⟨i,j,k,l,Fin.succ_lt_succ_iff.mp hij,by simp at hjk; omega,
+      Fin.succ_lt_succ_iff.mp hkl,hi,hj,hk⟩
+
+theorem empty_marked_iff_reverse {n : ℕ} (π : Equiv.Perm (Fin n)) :
+    (∀ j, ¬ Marked π j) ↔ π=Fin.revPerm := by
+  rw [empty_marked_iff_decreasing]
+  constructor
+  · intro h
+    have hid := (Fin.rev_strictAnti.comp h).eq_id
+    apply Equiv.ext
+    intro i
+    have hi := congrFun hid i
+    change (π i).rev=i at hi
+    simpa using congrArg Fin.rev hi
+  · rintro rfl
+    exact Fin.rev_strictAnti
+
+theorem frontMax_injective (n : ℕ) : Function.Injective (@frontMax n) := by
+  intro π σ he
+  apply Equiv.ext
+  intro i
+  exact Fin.ext (congrArg (fun g : Equiv.Perm (Fin (n+1)) => (g i.succ).val) he)
+
+theorem exists_unique_frontMax {n : ℕ} (ρ : Equiv.Perm (Fin (n+1))) (hρ : ρ 0=Fin.last n) :
+    ∃! π : Equiv.Perm (Fin n), frontMax π=ρ := by
+  have small (j : Fin n) : (ρ j.succ).val < n := by
+    have hne : ρ j.succ ≠ Fin.last n :=
+      fun he => j.succ_ne_zero (ρ.injective (he.trans hρ.symm))
+    have hlt := lt_of_le_of_ne (Fin.le_last _) hne
+    exact hlt
+  let lower (j : Fin n) : Fin n := ⟨(ρ j.succ).val,small j⟩
+  have hinj : Function.Injective lower := by
+    intro i j he
+    have hh : ρ i.succ=ρ j.succ := Fin.ext (congrArg (fun v : Fin n => v.val) he)
+    exact Fin.succ_injective _ (ρ.injective hh)
+  let π := Equiv.ofBijective lower (Finite.injective_iff_bijective.mp hinj)
+  have hex : frontMax π=ρ := by
+    apply Equiv.ext
+    intro j
+    cases j using Fin.cases with
+    | zero => exact hρ.symm
+    | succ j => exact Fin.ext rfl
+  exact ⟨π,hex,fun σ hσ => frontMax_injective n (hσ.trans hex.symm)⟩
+
+noncomputable def markedValues {n : ℕ} (π : Equiv.Perm (Fin n)) : Finset (Fin n) := by
+  classical
+  exact Finset.univ.filter fun v => Marked π (π.symm v)
+
+@[simp] theorem mem_markedValues {n : ℕ} (π : Equiv.Perm (Fin n)) (v : Fin n) :
+    v ∈ markedValues π ↔ Marked π (π.symm v) := by classical simp [markedValues]
+
+theorem markedValues_frontMax {n : ℕ} (π : Equiv.Perm (Fin n)) :
+    markedValues (frontMax π) = (markedValues π).map Fin.castSuccEmb := by
+  ext v
+  cases v using Fin.lastCases with
+  | last =>
+    rw [mem_markedValues]
+    have hi : (frontMax π).symm (Fin.last n)=0 := (frontMax π).injective (by simp)
+    rw [hi]
+    have hnot : ¬ Marked (frontMax π) 0 := by
+      rintro ⟨_,l,_,hl⟩
+      exact not_lt_of_ge (Fin.le_last _) hl
+    simp [hnot,Finset.mem_map]
+  | cast j =>
+    have hi : (frontMax π).symm j.castSucc=(π.symm j).succ :=
+      (frontMax π).injective (by simp)
+    simp [Finset.mem_map,hi,frontMax_marked]
+
+theorem empty_marked_count (n : ℕ) :
+    Nat.card {π : Equiv.Perm (Fin n) // Avoids π ∧ markedValues π=∅}=1 := by
+  have eqq (π : Equiv.Perm (Fin n)) : markedValues π=∅ ↔ π=Fin.revPerm := by
+    rw [← empty_marked_iff_reverse,Finset.eq_empty_iff_forall_notMem]
+    constructor
+    · intro h j hj
+      apply h (π j)
+      simpa using hj
+    · intro h v hv
+      exact h _ ((mem_markedValues π v).mp hv)
+  let ρ : Equiv.Perm (Fin n) := Fin.revPerm
+  have hgood : Avoids ρ := by
+    rintro ⟨i,j,_,_,hij,_,_,hi,_,_⟩
+    exact (not_lt_of_ge (Fin.rev_strictAnti hij).le) hi
+  let e : {π : Equiv.Perm (Fin n) // Avoids π ∧ markedValues π=∅} ≃ Unit :=
+    { toFun := fun _ => ()
+      invFun := fun _ => ⟨ρ,hgood,(eqq ρ).mpr rfl⟩
+      left_inv := fun π => Subtype.ext ((eqq π.val).mp π.property.2).symm
+      right_inv := fun _ => rfl }
+  simpa using Nat.card_congr e
+
+abbrev MarkClass {n : ℕ} (S : Finset (Fin n)) :=
+  {π : Equiv.Perm (Fin n) // Avoids π ∧ markedValues π=S}
+
+abbrev LeadingLargest {n : ℕ} (S : Finset (Fin n)) :=
+  {ρ : Equiv.Perm (Fin (n+1)) // Avoids ρ ∧ markedValues ρ=S.map Fin.castSuccEmb ∧
+    ρ 0=Fin.last n}
+
+/-- The first term in the deletion recurrence preserves the exact set of marked
+labels. Both sides count actual permutations. -/
+noncomputable def frontMaxEquiv {n : ℕ} (S : Finset (Fin n)) :
+    MarkClass S ≃ LeadingLargest S := by
+  let f : MarkClass S → LeadingLargest S := fun π =>
+    ⟨frontMax π.val,(frontMax_avoids π.val).mpr π.property.1,
+      by rw [markedValues_frontMax,π.property.2],rfl⟩
+  apply Equiv.ofBijective f
+  constructor
+  · intro x y he
+    exact Subtype.ext (frontMax_injective n (congrArg Subtype.val he))
+  · intro ρ
+    obtain ⟨π,hπ,_⟩ := exists_unique_frontMax ρ.val ρ.property.2.2
+    have ha : Avoids π := (frontMax_avoids π).mp (hπ ▸ ρ.property.1)
+    have hm : (markedValues π).map Fin.castSuccEmb = S.map Fin.castSuccEmb := by
+      rw [←markedValues_frontMax,hπ,ρ.property.2.1]
+    refine ⟨⟨π,ha,?_⟩,Subtype.ext hπ⟩
+    exact Finset.map_injective Fin.castSuccEmb hm
+
+theorem leading_largest_count {n : ℕ} (S : Finset (Fin n)) :
+    Nat.card (LeadingLargest S)=Nat.card (MarkClass S) := (Nat.card_congr (frontMaxEquiv S)).symm
+
 #print axioms question_445425
 #print axioms dyadic_eq_callan_row
 #print axioms source_dyadic_count
 #print axioms permutation_form_of_question
+#print axioms empty_marked_count
+#print axioms leading_largest_count
 
 end PoweredCatalanDyadic
